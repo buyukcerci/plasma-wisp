@@ -56,6 +56,8 @@ windows below.
   previous/next. Clicking the capsule brings the player's window to the
   front; when the player has several windows, as a browser can, it is the
   one whose title shows the track, or else the last one seen showing it.
+  With [Plasma Browser Integration](#switching-to-the-playing-browser-tab),
+  a browser also switches to the tab that plays.
   The accent color comes from the cover art. When the music stops, the
   capsule turns back into the line.
 - **File copies and other KDE jobs:** a copy or move in Dolphin (any job
@@ -250,4 +252,31 @@ Source files carry an SPDX header:
 
 ```
 SPDX-License-Identifier: GPL-2.0-or-later
+```
+
+## Switching to the playing browser tab
+
+Clicking the music capsule always brings the right browser window forward.
+To have the browser also switch to the tab that plays, Plasma Browser
+Integration has to be set up; without it, the wisp works as before.
+
+1. Install the host: `sudo pacman -S plasma-browser-integration` (on Arch
+   and CachyOS; many Plasma installs have it already).
+2. Add the **Plasma Integration** extension by KDE from the Chrome Web Store
+   (Chrome, Chromium, Brave, Edge, Vivaldi) or from Firefox's add-ons site.
+3. Restart the browser once. The extension's icon should not show an error.
+
+The extension then gives the browser's media its own player in Plasma,
+which can bring its tab to the front. The wisp asks it to, then raises the
+window as soon as its title shows the track (half a second at most). It
+listens for changes and does nothing while the capsule is not clicked.
+
+If the extension says that it can't connect to the native host, the
+browser reads its native messaging folder elsewhere. Copy the host's
+manifest into the browser's own folder, for Brave:
+
+```sh
+mkdir -p ~/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts
+cp /etc/opt/chrome/native-messaging-hosts/org.kde.plasma.browser_integration.json \
+   ~/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts/
 ```
