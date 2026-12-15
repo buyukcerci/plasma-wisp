@@ -5,22 +5,69 @@
 
 import QtQuick
 
+import org.kde.kirigami as Kirigami
+
 /*
- * Connects the activity sources to the wisp's window: what the wisp shows
- * and what its buttons do.
+ * Connects the activity sources to the wisp's window: what the wisp shows,
+ * what its buttons do, and its accent color.
+ *
+ * The accent is taken from the playing track's cover art, or is the system
+ * accent when there is no music, no cover, or the cover is too grey to give
+ * a color.
  */
 QtObject {
     id: controller
 
     property color systemAccent: "#3daee9"
 
-    readonly property color accentColor: systemAccent
+    readonly property color accentColor: controller.media.active && hasArtAccent ? artAccent : systemAccent
+
+    property color artAccent: systemAccent
+    property bool hasArtAccent: false
+
+    // A color from the cover, made bright enough to glow on the dark capsule.
+    // Returns undefined for a grey, black or white cover.
+    function glowColor(color: color): var {
+        if (!color.valid || color.hslSaturation < 0.15) {
+            return undefined;
+        }
+        return Qt.hsla(color.hslHue,
+                       Math.max(color.hslSaturation, 0.55),
+                       Math.min(Math.max(color.hslLightness, 0.55), 0.72),
+                       1);
+    }
+
+    function takeArtAccent(): void {
+        if (controller.artColors.palette.length === 0) {
+            hasArtAccent = false;
+            return;
+        }
+        const color = glowColor(controller.artColors.highlight) ?? glowColor(controller.artColors.dominant);
+        if (color === undefined) {
+            hasArtAccent = false;
+        } else {
+            artAccent = color;
+            hasArtAccent = true;
+        }
+    }
 
     property MediaSource media: MediaSource {
         trackPosition: controller.window.wisp.expanded
+        // Without art the accent goes back to the system's; with new art the
+        // previous color stays until the new one is known.
+        onArtUrlChanged: {
+            if (artUrl.length === 0) {
+                controller.hasArtAccent = false;
+            }
+        }
     }
 
     property PlayerWindows playerWindows: PlayerWindows {}
+
+    property Kirigami.ImageColors artColors: Kirigami.ImageColors {
+        source: controller.window.wisp.coverItem
+        onPaletteChanged: controller.takeArtAccent()
+    }
 
     property WispWindow window: WispWindow {
         wisp.accentColor: controller.accentColor
@@ -51,6 +98,13 @@ QtObject {
         }
         function onActivated(): void {
             controller.playerWindows.raise(controller.media.player);
+        }
+        function onCoverStatusChanged(): void {
+            if (controller.window.wisp.coverStatus === Image.Ready) {
+                controller.artColors.update();
+            } else if (controller.window.wisp.coverStatus === Image.Error) {
+                controller.hasArtAccent = false;
+            }
         }
     }
 }
