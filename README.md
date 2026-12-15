@@ -36,4 +36,12 @@ the proposed architecture.
 
 ## License
 
-Not chosen yet.
+Plasma Island is free software, licensed under the GNU General Public License,
+version 2 or (at your option) any later version (`GPL-2.0-or-later`).
+See [LICENSE](LICENSE) for the full text.
+
+Source files carry an SPDX header:
+
+```
+SPDX-License-Identifier: GPL-2.0-or-later
+```
