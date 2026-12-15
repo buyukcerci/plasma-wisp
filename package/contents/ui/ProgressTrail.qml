@@ -27,6 +27,8 @@ Item {
     property real radius: height / 2
     // Dimmer while paused.
     property bool paused: false
+    // How strong its glow is: 0 (off) to 1.5.
+    property real glow: 1
 
     readonly property real inset: 1.5
     readonly property real lineWidth: 2
@@ -114,13 +116,13 @@ Item {
         visible: trail.progress >= 0 && trail.shownProgress > 0.002
         opacity: trail.paused ? 0.55 : 1
 
-        layer.enabled: visible
+        layer.enabled: visible && trail.glow > 0
         layer.effect: MultiEffect {
             autoPaddingEnabled: true
             shadowEnabled: true
             shadowColor: trail.color
             shadowBlur: 0.5
-            shadowOpacity: 0.9
+            shadowOpacity: Math.min(1, 0.9 * trail.glow)
             shadowHorizontalOffset: 0
             shadowVerticalOffset: 0
             blurMax: 12

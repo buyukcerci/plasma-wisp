@@ -30,12 +30,34 @@ import QtQuick.Effects
  * changes.
  *
  * The wisp's size is the size it is heading for, not the animated one, so the
- * window and its input region follow the target shape right away.
+ * window and its input region follow the target shape right away. The
+ * animated shape stays put on the side the wisp is aligned to (its center,
+ * or its left or right end) and on the side of the screen edge it hangs
+ * from, so it grows away from that edge.
+ *
+ * Right-clicking it asks for the settings (configureRequested()).
  */
 Item {
     id: wisp
 
     property color accentColor: "#3daee9"
+
+    // Where the wisp is placed: horizontally, Qt.AlignHCenter, Qt.AlignLeft
+    // or Qt.AlignRight; growUp when it hangs from the bottom of the screen.
+    property int alignment: Qt.AlignHCenter
+    property bool growUp: false
+    // The distance from the wisp to the screen edge it hangs from. The input
+    // area reaches to the edge, so the wisp is easy to hit with the pointer
+    // pushed against the edge.
+    property real edgeGap: y
+
+    // The idle line's length and thickness. Hovering widens it a little.
+    property real lineLength: 160
+    property real lineThickness: 4
+    // Show nothing while idle: no line, until something happens.
+    property bool idleLineHidden: false
+    // How strong the glows are: 0 (off) to 1.5; 1 is the usual.
+    property real glow: 1
 
     // What is playing, filled in from MPRIS by WispController.
     property bool mediaActive: false
@@ -58,11 +80,19 @@ Item {
     signal nextRequested()
     // The capsule body was clicked.
     signal activated()
+    // The wisp was right-clicked.
+    signal configureRequested()
 
     readonly property bool jobsActive: activities.length > 0
     readonly property bool active: mediaActive || jobsActive
     // The newest job.
     readonly property var job: jobsActive ? activities[0] : null
+
+    // Whether the idle line shows, and whether the wisp takes the pointer at
+    // all: a hidden line takes no clicks, so they go to the windows below.
+    // A notification still shows the line for the length of its glow.
+    readonly property bool lineShown: !idleLineHidden || pulseAnimation.running
+    readonly property bool takesInput: active || !idleLineHidden
 
     readonly property bool hovered: hoverHandler.hovered
     readonly property bool expanded: hovered && active
@@ -96,13 +126,22 @@ Item {
     readonly property Item coverItem: coverProbe
     readonly property int coverStatus: coverProbe.status
 
-    // The area that takes pointer input, in the parent's coordinates. A little
-    // larger than the shape, so the thin line is easy to hit.
-    readonly property rect hitRect: Qt.rect(x - 8, 0, width + 16, y + height + 10)
+    // The area that takes pointer input, in the parent's coordinates: from
+    // the screen edge to a little past the shape, so the thin line is easy
+    // to hit.
+    readonly property rect hitRect: {
+        if (!takesInput) {
+            return Qt.rect(x, y, 0, 0);
+        }
+        if (growUp) {
+            return Qt.rect(x - 8, y - 10, width + 16, height + 10 + edgeGap);
+        }
+        return Qt.rect(x - 8, y - edgeGap, width + 16, edgeGap + height + 10);
+    }
 
     width: {
         if (!active) {
-            return hovered ? 220 : 160;
+            return hovered ? Math.round(lineLength * 1.375) : lineLength;
         }
         if (!expanded) {
             return collapsedMode === "both" ? 340 : 300;
@@ -111,7 +150,7 @@ Item {
     }
     height: {
         if (!active) {
-            return 4;
+            return lineThickness;
         }
         if (!expanded) {
             return 40;
@@ -132,8 +171,12 @@ Item {
 
         readonly property real radius: Math.min(height / 2, 26)
 
-        anchors.top: parent.top
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: wisp.growUp ? undefined : parent.top
+        anchors.bottom: wisp.growUp ? parent.bottom : undefined
+        anchors.left: wisp.alignment === Qt.AlignLeft ? parent.left : undefined
+        anchors.right: wisp.alignment === Qt.AlignRight ? parent.right : undefined
+        anchors.horizontalCenter: wisp.alignment === Qt.AlignLeft || wisp.alignment === Qt.AlignRight
+            ? undefined : parent.horizontalCenter
         width: wisp.width
         height: wisp.height
 
@@ -163,7 +206,7 @@ Item {
         width: shape.width
         height: shape.height + 8
         radius: height / 2
-        opacity: wisp.active ? 0 : wisp.hovered ? 0.7 : 0.45
+        opacity: wisp.active || !wisp.lineShown ? 0 : Math.min(1, (wisp.hovered ? 0.7 : 0.45) * wisp.glow)
         visible: opacity > 0
 
         gradient: Gradient {
@@ -193,7 +236,7 @@ Item {
     Rectangle {
         anchors.fill: shape
         radius: shape.radius
-        opacity: wisp.active ? 0 : wisp.hovered ? 1 : 0.85
+        opacity: wisp.active || !wisp.lineShown ? 0 : wisp.hovered ? 1 : 0.85
         visible: opacity > 0
 
         gradient: Gradient {
@@ -205,13 +248,13 @@ Item {
             GradientStop { position: 1.0; color: Qt.alpha(wisp.accentColor, 0) }
         }
 
-        layer.enabled: true
+        layer.enabled: wisp.glow > 0
         layer.effect: MultiEffect {
             autoPaddingEnabled: true
             shadowEnabled: true
             shadowColor: wisp.accentColor
             shadowBlur: 0.6
-            shadowOpacity: 1
+            shadowOpacity: Math.min(1, wisp.glow)
             shadowHorizontalOffset: 0
             shadowVerticalOffset: 0
             blurMax: 16
@@ -233,13 +276,13 @@ Item {
         opacity: wisp.active ? 1 : 0
         visible: opacity > 0
 
-        layer.enabled: true
+        layer.enabled: wisp.glow > 0
         layer.effect: MultiEffect {
             autoPaddingEnabled: true
             shadowEnabled: true
             shadowColor: wisp.accentColor
             shadowBlur: 1.0
-            shadowOpacity: 0.55
+            shadowOpacity: Math.min(1, 0.55 * wisp.glow)
             shadowHorizontalOffset: 0
             shadowVerticalOffset: 6
             blurMax: 32
@@ -265,13 +308,13 @@ Item {
         opacity: 0
         visible: opacity > 0
 
-        layer.enabled: visible
+        layer.enabled: visible && wisp.glow > 0
         layer.effect: MultiEffect {
             autoPaddingEnabled: true
             shadowEnabled: true
             shadowColor: wisp.accentColor
             shadowBlur: 1.0
-            shadowOpacity: 0.9
+            shadowOpacity: Math.min(1, 0.9 * wisp.glow)
             shadowHorizontalOffset: 0
             shadowVerticalOffset: 0
             blurMax: 26
@@ -285,6 +328,7 @@ Item {
         color: wisp.accentColor
         progress: wisp.progress
         paused: wisp.allPaused
+        glow: wisp.glow
         opacity: wisp.jobsActive ? 1 : 0
         visible: opacity > 0
 
@@ -447,6 +491,11 @@ Item {
 
         HoverHandler {
             id: hoverHandler
+        }
+
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: wisp.configureRequested()
         }
     }
 }

@@ -148,6 +148,7 @@ def copy_ui(dest):
     window = dest / "WispWindow.qml"
     text = window.read_text()
     text = re.sub(r"^import org\.kde\.layershell.*\n", "", text, flags=re.M)
+    text = re.sub(r"^(\s*)LayerShell\.Window\.\w+: \{\n.*?^\1\}\n", "", text, flags=re.M | re.S)
     text = re.sub(r"^\s*LayerShell\.Window\..*\n", "", text, flags=re.M)
     window.write_text(text)
 
@@ -194,7 +195,8 @@ def main():
     windows = [w for w in QGuiApplication.topLevelWindows() if isinstance(w, QQuickWindow)]
     check(len(windows) == 1, "one wisp window")
     window = windows[0]
-    wisp = window.contentItem().childItems()[0]
+    stage = window.contentItem().childItems()[0]
+    wisp = stage.childItems()[0]
 
     frames = [0]
     window.frameSwapped.connect(lambda: frames.__setitem__(0, frames[0] + 1))
@@ -208,7 +210,7 @@ def main():
         window.grabWindow().save(str(out / f"{name}.png"))
 
     def hit():
-        r = wisp.property("hitRect")
+        r = window.property("inputRect")
         return (round(r.x()), round(r.y()), round(r.width()), round(r.height()))
 
     def accent():
