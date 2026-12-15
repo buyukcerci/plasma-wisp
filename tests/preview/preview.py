@@ -320,6 +320,36 @@ def main():
     check(raise_with([{"appId": "firefox", "pid": 100, "lastActivated": 5000}],
                      identity="Elisa", desktopEntry="org.kde.elisa", instancePid=4242) == -1
           and player.log == ["Raise"], "no window: MPRIS Raise")
+    # Plasma Browser Integration's player (it names the browser's pid and
+    # can raise): the playing tab is asked to come up first, and the window
+    # waits until the tab switch retitles it.
+    player.log.clear()
+    player.set(identity="Brave", desktopEntry="org.kde.plasma.browser_integration.host",
+               instancePid=777, kdePid=500)
+    background = dict(playing, title="Recipes - Brave")
+    tasks_test.setProperty("windows", [dict(other, title="Mail - Brave", lastActivated=3000), background])
+    wait(450)
+    tasks_test.setProperty("activated", -1)
+    click(x0 + 40, y0 + 30)
+    check(player.log == ["Raise"] and tasks_test.property("activated") == -1,
+          "browser integration: tab raised, window waits for it")
+    tasks_test.setProperty("windows", [dict(other, title="Mail - Brave", lastActivated=3000), playing])
+    wait(50)
+    check(tasks_test.property("activated") == 1, "browser integration: the retitled window comes up")
+    # The playing tab is already showing: its window comes up at once.
+    player.log.clear()
+    tasks_test.setProperty("activated", -1)
+    click(x0 + 40, y0 + 30)
+    check(player.log == ["Raise"] and tasks_test.property("activated") == 1,
+          "browser integration: showing tab, window at once")
+    # No window gets retitled: after the wait, the window last seen
+    # showing the track comes up.
+    tasks_test.setProperty("windows", [dict(other, title="Mail - Brave", lastActivated=3000), background])
+    wait(450)
+    tasks_test.setProperty("activated", -1)
+    click(x0 + 40, y0 + 30)
+    wait(700)
+    check(tasks_test.property("activated") == 1, "browser integration: remembered window after the wait")
     warnings[:] = [w for w in warnings if "plasma-wisp:" not in w]
     player.set(identity="Elisa", desktopEntry="org.kde.elisa", instancePid=4242, kdePid=0)
     tasks_test.setProperty("windows", [

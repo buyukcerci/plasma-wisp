@@ -27,6 +27,13 @@ import io.github.buyukcerci.plasmawisp.private as Private
  *     titles its window after the active tab. The playing tab may not be the
  *     active one, so the last window seen showing the track comes next. The
  *     window used most recently is the last resort.
+ *
+ * With Plasma Browser Integration (its browser extension and host), the
+ * browser's media is a player of its own whose MPRIS Raise switches to the
+ * playing tab. Then the tab is raised first, and the window once its title
+ * shows the track (or a moment later, whichever comes first). Without the
+ * extension, the browser's own player can't raise anything, and only the
+ * window comes up, as before.
  */
 QtObject {
     id: windows
@@ -174,26 +181,74 @@ QtObject {
         }
     }
 
+    // Whether the player stands for a browser tab and can bring that tab to
+    // the front: Plasma Browser Integration's player, which names the
+    // browser's process (kde:pid) and can raise.
+    function raisesTab(player: var): bool {
+        return (player?.kdePid ?? 0) > 0 && (player?.canRaise ?? false);
+    }
+
+    function activate(player: var, best: var): void {
+        console.info(`plasma-wisp: raising a window of ${player.identity}`
+                     + ` (desktop entry "${player.desktopEntry}", pids ${player.instancePid}/${player.kdePid}):`,
+                     `app ${roleData(best.index, TaskManager.AbstractTasksModel.AppId)},`,
+                     `pid ${roleData(best.index, TaskManager.AbstractTasksModel.AppPid)},`,
+                     `owner ${best.owner}, title ${best.title}, remembered ${best.remembered}`);
+        windows.tasks.requestActivate(best.index);
+    }
+
     function raise(): void {
         const player = windows.player;
         if (!player) {
             return;
         }
-        const best = bestWindow(player, true);
-        const about = `${player.identity} (desktop entry "${player.desktopEntry}", pids ${player.instancePid}/${player.kdePid})`;
-        if (best) {
-            console.info(`plasma-wisp: raising a window of ${about}:`,
-                         `app ${roleData(best.index, TaskManager.AbstractTasksModel.AppId)},`,
-                         `pid ${roleData(best.index, TaskManager.AbstractTasksModel.AppPid)},`,
-                         `owner ${best.owner}, title ${best.title}, remembered ${best.remembered}`);
-            windows.tasks.requestActivate(best.index);
-        } else {
-            console.warn(`plasma-wisp: no window found for ${about} among ${windows.tasks.rowCount()} tasks;`,
-                         player.canRaise ? "asking the player to raise itself" : "it can't raise itself either");
-            if (player.canRaise) {
-                player.Raise();
-            }
+        windows.tabTimer.stop();
+        const tab = raisesTab(player);
+        if (tab) {
+            // Switches to the playing tab. The browser may also be refused
+            // focus, so the window is activated here too.
+            console.info(`plasma-wisp: asking ${player.identity} to bring the playing tab to the front`);
+            player.Raise();
         }
+        const best = bestWindow(player, true);
+        if (!best) {
+            const about = `${player.identity} (desktop entry "${player.desktopEntry}", pids ${player.instancePid}/${player.kdePid})`;
+            if (tab) {
+                console.warn(`plasma-wisp: no window found for ${about} among ${windows.tasks.rowCount()} tasks`);
+            } else {
+                console.warn(`plasma-wisp: no window found for ${about} among ${windows.tasks.rowCount()} tasks;`,
+                             player.canRaise ? "asking the player to raise itself" : "it can't raise itself either");
+                if (player.canRaise) {
+                    player.Raise();
+                }
+            }
+        } else if (tab && !best.title) {
+            // No window shows the track yet: wait for the switched tab to
+            // retitle its window, so two browser windows aren't mixed up.
+            windows.tabTimer.start();
+        } else {
+            activate(player, best);
+        }
+    }
+
+    // Activates the window that shows the track once a tab switch has
+    // retitled it, or the best guess when the wait runs out.
+    function finishTabRaise(timedOut: bool): void {
+        const player = windows.player;
+        if (!player) {
+            windows.tabTimer.stop();
+            return;
+        }
+        const best = bestWindow(player, true);
+        if (best && (best.title || timedOut)) {
+            windows.tabTimer.stop();
+            activate(player, best);
+        }
+    }
+
+    property Timer tabTimer: Timer {
+        interval: 500
+        onTriggered: windows.finishTabRaise(true)
     }
 
     // An app known only by its desktop entry and name (whoever runs a file
@@ -229,7 +284,12 @@ QtObject {
     }
     property Connections taskConnections: Connections {
         target: windows.tasks
-        function onDataChanged(): void { windows.noteTimer.restart(); }
+        function onDataChanged(): void {
+            if (windows.tabTimer.running) {
+                windows.finishTabRaise(false);
+            }
+            windows.noteTimer.restart();
+        }
         function onRowsInserted(): void { windows.noteTimer.restart(); }
     }
     property Connections playerConnections: Connections {
