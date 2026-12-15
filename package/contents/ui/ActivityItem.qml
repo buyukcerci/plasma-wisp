@@ -43,6 +43,8 @@ QtObject {
     readonly property bool paused: status === "paused"
     readonly property bool ended: status === "done" || status === "failed" || status === "gone"
     property bool lingering: false
+    // Seen running or paused: only then is its end worth showing.
+    property bool seenLive: false
     readonly property bool shown: !ended || lingering
     // When it was last shown (ms since the epoch); newer items come first.
     property real since: 0
@@ -51,10 +53,12 @@ QtObject {
     property int lingerTime: 4000
 
     onStatusChanged: {
-        if (status === "done" || status === "failed") {
+        if (status === "running" || status === "paused") {
+            seenLive = true;
+        } else if ((status === "done" || status === "failed") && seenLive) {
             lingering = true;
             item.lingerTimer.restart();
-        } else if (status === "gone") {
+        } else {
             lingering = false;
         }
     }
@@ -64,6 +68,9 @@ QtObject {
         }
     }
     Component.onCompleted: {
+        if (!ended) {
+            seenLive = true;
+        }
         if (shown) {
             since = Date.now();
         }
