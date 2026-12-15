@@ -12,8 +12,9 @@ import QtQuick.Effects
  * The wisp itself (see docs/mockup).
  *
  * - Idle: a thin, softly glowing line of light that widens a little on hover.
- * - Music: the line curls into a glowing capsule with the title and
- *   play/pause. Hovering it expands the capsule with the cover, artist,
+ * - Music: the line grows into a capsule of dark glass lit by the line
+ *   itself, which stays as a bright seam along the capsule's edge by the
+ *   screen edge; it shows the title and play/pause. Hovering it expands the capsule with the cover, artist,
  *   progress and previous/next. Clicking the capsule asks to show the
  *   player (activated()).
  * - Jobs (file copies, downloads): the capsule shows the newest one, and a
@@ -259,21 +260,45 @@ Item {
         }
     }
 
-    // A wide, soft halo behind the idle line.
+    // 0 while the wisp is the line, 1 while it is a capsule, eased in
+    // between: the line does not fade away, it narrows into the capsule's
+    // seam (see below). Internal; it moves only while the wisp changes.
+    property real morph: capsuleShown ? 1 : 0
+    Behavior on morph {
+        NumberAnimation {
+            duration: 480
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    // Where the light comes from: the side of the shape that faces the screen
+    // edge the wisp hangs from (0 = top, 1 = bottom), for the vertical
+    // gradients of the capsule.
+    readonly property real lightSide: growUp ? 1 : 0
+
+    // A wide, soft halo of the accent color behind the wisp. Behind the line
+    // it fades out at both ends; behind the capsule it stays brightest in the
+    // middle, under the seam, and glows faintly all round, so the capsule
+    // floats in the same light as the line.
     Rectangle {
         anchors.centerIn: shape
-        width: shape.width
-        height: shape.height + 8
+        width: shape.width + 10 * wisp.morph
+        height: shape.height + 8 + 4 * wisp.morph
         radius: height / 2
-        opacity: wisp.capsuleShown || !wisp.lineShown ? 0 : Math.min(1, (wisp.hovered ? 0.7 : 0.45) * wisp.glow)
+        opacity: {
+            if (wisp.capsuleShown) {
+                return Math.min(1, 0.42 * wisp.glow);
+            }
+            return wisp.lineShown ? Math.min(1, (wisp.hovered ? 0.7 : 0.45) * wisp.glow) : 0;
+        }
         visible: opacity > 0
 
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: Qt.alpha(wisp.accentColor, 0) }
+            GradientStop { position: 0.0; color: Qt.alpha(wisp.accentColor, 0.3 * wisp.morph) }
             GradientStop { position: 0.3; color: wisp.accentColor }
             GradientStop { position: 0.7; color: wisp.accentColor }
-            GradientStop { position: 1.0; color: Qt.alpha(wisp.accentColor, 0) }
+            GradientStop { position: 1.0; color: Qt.alpha(wisp.accentColor, 0.3 * wisp.morph) }
         }
 
         layer.enabled: true
@@ -289,13 +314,81 @@ Item {
         }
     }
 
-    // The line of light: accent at the sides, white-hot in the middle, with a
-    // tight glow of its own. It stretches with the shape as it fades into the
-    // capsule.
+    // The capsule: dark glass lit from the seam. Its rim is brightest by the
+    // seam and fades toward the far side, the body holds a tint of the light
+    // near the seam, and its glow spreads evenly round it, with no drop
+    // shadow, so it floats like the line instead of sitting like a card.
     Rectangle {
+        id: rim
+
         anchors.fill: shape
         radius: shape.radius
-        opacity: wisp.capsuleShown || !wisp.lineShown ? 0 : wisp.hovered ? 1 : 0.85
+        opacity: wisp.capsuleShown ? 1 : 0
+        visible: opacity > 0
+
+        gradient: Gradient {
+            GradientStop { position: wisp.lightSide; color: Qt.alpha(wisp.accentColor, 0.8) }
+            GradientStop { position: 0.5; color: Qt.alpha(wisp.accentColor, 0.22) }
+            GradientStop { position: 1 - wisp.lightSide; color: Qt.alpha(wisp.accentColor, 0.12) }
+        }
+
+        Rectangle {
+            id: glassBody
+
+            readonly property color glass: Qt.rgba(11 / 255, 13 / 255, 19 / 255, 0.96)
+
+            anchors.fill: parent
+            anchors.margins: 1
+            radius: Math.max(0, rim.radius - 1)
+
+            gradient: Gradient {
+                GradientStop { position: wisp.lightSide; color: Qt.tint(glassBody.glass, Qt.alpha(wisp.accentColor, 0.2)) }
+                GradientStop { position: 0.6; color: glassBody.glass }
+                GradientStop { position: 1 - wisp.lightSide; color: glassBody.glass }
+            }
+        }
+
+        layer.enabled: wisp.glow > 0
+        layer.effect: MultiEffect {
+            autoPaddingEnabled: true
+            shadowEnabled: true
+            shadowColor: wisp.accentColor
+            shadowBlur: 1.0
+            shadowOpacity: Math.min(1, 0.5 * wisp.glow)
+            shadowHorizontalOffset: 0
+            shadowVerticalOffset: 0
+            blurMax: 32
+        }
+
+        Behavior on opacity {
+            NumberAnimation { duration: 350 }
+        }
+    }
+
+    // The line of light: accent at the sides, white-hot in the middle, with a
+    // tight glow of its own. Idle, it is the whole wisp. When the wisp turns
+    // into a capsule it stays, narrowing and thinning into the bright seam on
+    // the capsule's edge by the screen edge, so the capsule reads as the line
+    // grown, and widens back into the line when the capsule goes.
+    Rectangle {
+        id: line
+
+        readonly property real seamThickness: 2
+
+        // Placed by x and y, not anchors: switching between top and bottom
+        // anchors sets both for a moment, which would pin the height.
+        x: shape.x + (shape.width - width) / 2
+        y: wisp.growUp ? shape.y + shape.height - height : shape.y
+        width: shape.width * (1 - 0.4 * wisp.morph)
+        height: Math.min(shape.height, wisp.lineThickness * (1 - wisp.morph) + seamThickness * wisp.morph)
+        radius: height / 2
+        opacity: {
+            if (wisp.capsuleShown) {
+                // Dimmer while a job's trail runs along the same edge.
+                return wisp.jobsActive && !wisp.noticeShown ? 0.5 : 1;
+            }
+            return wisp.lineShown ? (wisp.hovered ? 1 : 0.85) : 0;
+        }
         visible: opacity > 0
 
         gradient: Gradient {
@@ -321,34 +414,6 @@ Item {
 
         Behavior on opacity {
             NumberAnimation { duration: 300 }
-        }
-    }
-
-    // The capsule: a dark body with a thin rim and a soft glow, both in the
-    // accent color.
-    Rectangle {
-        anchors.fill: shape
-        radius: shape.radius
-        color: Qt.rgba(11 / 255, 13 / 255, 19 / 255, 0.95)
-        border.width: 1
-        border.color: Qt.alpha(wisp.accentColor, 0.35)
-        opacity: wisp.capsuleShown ? 1 : 0
-        visible: opacity > 0
-
-        layer.enabled: wisp.glow > 0
-        layer.effect: MultiEffect {
-            autoPaddingEnabled: true
-            shadowEnabled: true
-            shadowColor: wisp.accentColor
-            shadowBlur: 1.0
-            shadowOpacity: Math.min(1, 0.55 * wisp.glow)
-            shadowHorizontalOffset: 0
-            shadowVerticalOffset: 6
-            blurMax: 32
-        }
-
-        Behavior on opacity {
-            NumberAnimation { duration: 350 }
         }
     }
 
