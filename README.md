@@ -36,11 +36,22 @@ Interaction:
 
 ## Status
 
-First milestone: the plasmoid opens a floating window at the top center of
-the screen and shows the idle wisp, a thin glowing line in the system accent
-color that widens a little on hover. It never takes keyboard focus, and
-clicks anywhere outside the line go to the windows below. No activity
-sources are connected yet.
+The wisp floats at the top center of the screen, never takes keyboard
+focus, and only its own shape takes clicks: anywhere else they go to the
+windows below.
+
+- **Idle:** a thin, glowing line in the system accent color that widens a
+  little on hover. Nothing animates.
+- **Music (MPRIS):** when a player plays or is paused, the line curls into a
+  capsule with the cover, the title, a small bar meter and play/pause.
+  Hovering expands it with the artist, the player, the track's progress and
+  previous/next. Clicking the capsule brings the player's window to the
+  front. The accent color comes from the cover art. When the music stops,
+  the capsule turns back into the line.
+
+The player shown is the one Plasma's Media Player widget picks when set to
+choose automatically: the one playing, or else the one that played last.
+File copies, downloads and notifications are not connected yet.
 
 - [docs/feasibility.md](docs/feasibility.md): feasibility study of the
   floating (non-panel) indicator on Plasma 6 Wayland and the proposed
@@ -56,7 +67,9 @@ sources are connected yet.
 - CMake 3.22 or newer, a C++ compiler
 - Extra CMake Modules (ECM) and libplasma 6 development files
 - Qt 6.6 or newer: Qt Declarative (Quick, QML) development files
-- At runtime: layer-shell-qt (QML module `org.kde.layershell`) and Kirigami
+- At runtime: layer-shell-qt (QML module `org.kde.layershell`), Kirigami,
+  and Plasma's own MPRIS and task models (part of plasma-workspace, which
+  every Plasma desktop has)
 
 Package names differ between distributions. For example:
 
@@ -93,6 +106,9 @@ systemctl --user restart plasma-plasmashell.service
 2. Search for **Plasma Wisp** and drag it onto the desktop or a panel.
 3. A thin line of light appears at the top center of the screen. Hover it to
    see it widen; clicks next to it go to the window underneath.
+4. Play something (in Elisa, Spotify, or a video in the browser). The line
+   turns into the music capsule; hover it for the controls, click it to
+   bring the player forward.
 
 The widget itself only hosts the wisp, so it stays out of sight: on the
 desktop it draws nothing, and in a panel or the system tray it is hidden. To
@@ -125,6 +141,12 @@ plasmoidviewer -a io.github.buyukcerci.plasmawisp
 ```sh
 sudo cmake --build build --target uninstall
 ```
+
+### Preview without Plasma
+
+`tests/preview/` runs the wisp's QML against small stand-ins for Plasma's
+modules and a pretend player, saves a picture of each state and checks the
+behavior. See [tests/preview/README.md](tests/preview/README.md).
 
 ### Debugging
 
