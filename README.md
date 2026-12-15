@@ -31,7 +31,7 @@ Interaction:
 | MPRIS | Now playing, play/pause, next/previous |
 | KDE jobs (Plasma's notification model) | File copies and other KDE job progress, with pause and cancel |
 | Unity LauncherEntry | App progress, such as a browser's downloads |
-| Notifications | A short glow when a notification pops up |
+| Notifications | A short glow and a short summary when a notification pops up |
 | Task manager | Mapping an activity to its window and raising it |
 
 ## Status
@@ -65,9 +65,16 @@ windows below.
   small chip with the newest job's percent, and the trail shows the jobs'
   progress. Hovering lists everything, three rows at most.
 - **Notifications:** a notification that pops up makes the wisp glow and
-  breathe twice. It follows the Notifications widget's own popup rules, so
-  Do Not Disturb (critical ones still glow), blocked apps and low-priority
-  settings are respected. The wisp never shows the notification's text.
+  breathe twice, and the capsule shows a short summary for 5 seconds: the
+  notification's icon (else its app's), its title, the app's name and the
+  start of its text on one line, cut to fit. Music and jobs carry on
+  underneath and come back after it. Hovering the summary keeps it up;
+  clicking it brings the app's window forward. While you hover the open
+  capsule (the music controls), a notification only glows, so the controls
+  stay put. It follows the Notifications widget's own popup rules, so Do
+  Not Disturb (critical ones still show), blocked apps and low-priority
+  settings are respected. Plasma's own popup still shows the whole
+  notification.
 
 - **Settings:** where the wisp sits, its size, the idle line, the glow,
   the accent color and what it shows can all be changed, and the wisp
@@ -142,7 +149,7 @@ systemctl --user restart plasma-plasmashell.service
 5. Copy a large file or folder in Dolphin. A trail of light runs around the
    capsule; hover it for the speed, the time left, pause and cancel.
 6. Download something in the browser. It shows as "Downloading".
-7. Send a test notification; the wisp glows briefly:
+7. Send a test notification; the wisp glows and shows a short summary:
 
    ```sh
    notify-send "Test" "Hello"
@@ -174,10 +181,11 @@ need to restart the shell.
 | Full screen | On | Fades the wisp out, and lets every click through, while a full-screen window (a video, a game) is active on its screen. |
 | Capsule size | 100 % | Scales the capsule and everything in it, 50 % to 200 %. |
 | Line length, thickness | 160 px, 4 px | The idle line's size on screen, whatever the capsule size. |
-| When idle | Line shown | Hide the line: nothing shows until something happens, and the top of the screen takes no clicks. A notification shows the line for the length of its glow. |
+| When idle | Line shown | Hide the line: nothing shows until something happens, and the top of the screen takes no clicks. A notification shows the line for the length of its glow, or its summary while that shows. |
 | Glow | 100 % | How strong the glows are, from off to 150 %. |
 | Accent color | From the cover art | The cover art's color (else the system accent), always the system accent, or a color of your own. |
-| Show | All | Music and videos, file copies and other jobs, downloads and app progress, the notification glow; each can be turned off. |
+| Show | All | Music and videos, file copies and other jobs, downloads and app progress, the notification glow, the notification summary; each can be turned off. |
+| Summary stays for | 5 seconds | How long a notification's summary stays in the capsule, 1 to 30 seconds. Hovering it keeps it longer. |
 | Paused media | Goes after 2 minutes | How long paused music or video keeps the capsule up before the wisp goes back to the line. Browsers keep a paused player around after a video ends; this lets it go. Playing again brings it back. |
 
 ### Update
