@@ -517,7 +517,10 @@ def main():
     wait(4200)
     check(collapsed() == "line", "finished download goes")
 
-    # Notifications: a short glow, the same ones that pop up.
+    # Notifications: a short glow, the same ones that pop up. The summary is
+    # checked below; off here, to see the glow alone.
+    controller = engine.rootObjects()[0]
+    controller.setProperty("notificationSummary", False)
     notifications.notify("Hello")
     wait(300)
     shot("17-glow")
@@ -536,14 +539,112 @@ def main():
     check(frames_during(600) > 5, "Do Not Disturb, critical: glows like its popup shows")
     wait(2500)
     notification_server.setProperty("inhibited", False)
+    controller.setProperty("notificationSummary", True)
     wait(200)
 
+    # The notification summary: icon, title, app and the start of the text,
+    # for five seconds.
+    def notice_shown():
+        return wisp.property("noticeShown")
+
+    tasks_test.setProperty("windows", [
+        {"appId": "firefox", "pid": 100, "lastActivated": 0},
+        {"appId": "org.telegram.desktop", "appName": "Telegram", "pid": 800, "lastActivated": 0},
+    ])
+    chat = dict(app="Telegram", app_icon="org.telegram.desktop", desktop_entry="org.telegram.desktop",
+                body="<b>Ay\u015fe:</b> Yar\u0131n \u00f6\u011flen yeme\u011fe \u00e7\u0131kal\u0131m m\u0131?<br/>"
+                     "Saat 12 uygunsa masay\u0131 ay\u0131rt\u0131r\u0131m, sonra da sinemaya gideriz &amp; kahve.")
+    notifications.notify("Yeni mesaj", **chat)
+    wait(900)
+    shot("18-notice")
+    check(notice_shown(), "a notification: its summary shows")
+    check(hit() == (cx - 190 - 8, 0, 396, 10 + 52 + 10), f"summary input area {hit()}")
+    shown_texts = texts()
+    check("Yeni mesaj" in shown_texts and "Telegram" in shown_texts, f"title and app name ({shown_texts})")
+    body = [t for t in shown_texts if t.startswith("Ay\u015fe: Yar\u0131n")]
+    check(body and "<" not in body[0] and "& kahve" in body[0] and "  " not in body[0],
+          f"the body as plain text on one line ({body})")
+    body_item = [item for item in items() if item.metaObject().className().startswith("QQuickText")
+                 and shown(item) and str(item.property("text")).startswith("Ay\u015fe")]
+    check(body_item and body_item[0].property("truncated"), "a long body is cut to fit")
+    wait(1700)
+    check(frames_during(800) == 0, "summary at rest, after the glow: nothing repaints")
+    wait(2000)
+    check(not notice_shown() and collapsed() == "line", "after five seconds: back to the line")
+    wait(800)
+    check(frames_during(800) == 0, "back to the line: nothing repaints")
+
+    # Hovering keeps it; it goes soon after the pointer leaves.
+    notifications.notify("Uzun okuma", **chat)
+    wait(500)
+    move(cx, 30)
+    wait(6000)
+    check(notice_shown(), "hovered: the summary stays")
+    move(cx, 250)
+    wait(2600)
+    check(not notice_shown(), "pointer gone: the summary goes")
+
+    # A click raises the app and closes the summary.
+    notifications.notify("T\u0131kla", **chat)
+    wait(800)
+    tasks_test.setProperty("activated", -1)
+    click(cx - 120, 10 + 26)
+    wait(300)
+    check(tasks_test.property("activated") == 1 and not notice_shown(), "click raises Telegram and closes it")
+    move(cx, 250)
+    wait(800)
+
+    # A notification with no icon and no text: a bell and its title.
+    notifications.notify("Pil zay\u0131f", app="Power")
+    wait(900)
+    shot("19-notice-plain")
+    check(notice_shown() and "Pil zay\u0131f" in texts(), "no icon, no body: the title alone")
+    controller.setProperty("notificationSummary", False)
+    wait(200)
+    check(not notice_shown(), "summary turned off: the one showing goes")
+    controller.setProperty("notificationSummary", True)
+    wait(800)
+
+    # Over the music: the summary for a moment, then the music again.
+    mpris_test.setProperty("player", player)
+    player.set(playbackStatus=PLAYING)
+    wait(1300)
+    notifications.notify("M\u00fczi\u011fin \u00fcst\u00fcnde", **chat)
+    wait(900)
+    shot("20-notice-over-music")
+    check(notice_shown() and wisp.property("mediaActive"), "summary over the music, which keeps playing")
+    check(hit() == (cx - 198, 0, 396, 72), f"summary input area over music {hit()}")
+    wait(4600)
+    check(not notice_shown() and collapsed() == "media", f"then the music capsule again ({collapsed()})")
+
+    # The open capsule under the pointer: only the glow, the controls stay.
+    move(cx, 25)
+    wait(900)
+    notifications.notify("Rahats\u0131z etme", **chat)
+    wait(300)
+    check(not notice_shown() and wisp.property("expanded"), "open capsule: no summary, controls stay")
+    check(frames_during(300) > 5, "open capsule: it still glows")
+    move(cx, 250)
+    wait(2500)
+    player.set(playbackStatus=STOPPED)
+    mpris_test.setProperty("player", None)
+    wait(2000)
+
+    # Do Not Disturb: no summary, as there is no popup.
+    notification_server.setProperty("inhibited", True)
+    wait(200)
+    notifications.notify("Sessiz", **chat)
+    wait(600)
+    check(not notice_shown(), "Do Not Disturb: no summary")
+    notification_server.setProperty("inhibited", False)
+    wait(600)
+    check(not notice_shown(), "Do Not Disturb off: earlier notifications do not come back")
+
     # The settings, changed while the wisp runs.
-    controller = engine.rootObjects()[0]
     defaults = {name: controller.property(name) for name in (
         "position", "edgeOffset", "sizePercent", "lineLength", "lineThickness", "hideIdleLine",
         "hideOnFullScreen", "glowPercent", "accentSource", "customAccent", "showMedia", "showJobs",
-        "showDownloads", "notificationGlow", "pauseHideDelay")}
+        "showDownloads", "notificationGlow", "notificationSummary", "notificationSeconds", "pauseHideDelay")}
 
     def settings(**values):
         for name, value in values.items():
@@ -621,9 +722,18 @@ def main():
     notifications.notify("Hello again")
     wait(300)
     check(alpha_at(cx, 12) > 0, "hidden line: a notification shows it while it glows")
-    shot("26-hidden-line-glow")
+    wait(600)
+    shot("26-hidden-line-notice")
+    check(hit()[2] == 396, f"hidden line: the summary takes the pointer {hit()}")
+    wait(4800)
+    check(alpha_at(cx, 12) == 0 and window.property("inputRect").width() == 0,
+          "hidden line: gone again after the summary")
+    settings(notificationSummary=False)
+    notifications.notify("Glow only")
+    wait(300)
+    check(alpha_at(cx, 12) > 0, "hidden line, summary off: shown while it glows")
     wait(2500)
-    check(alpha_at(cx, 12) == 0, "hidden line: gone again after the glow")
+    check(alpha_at(cx, 12) == 0, "hidden line, summary off: gone again after the glow")
     play()
     check(hit() == (cx - 158, 0, 316, 60), f"hidden line: music still shows the capsule {hit()}")
     stop()
@@ -671,9 +781,17 @@ def main():
     launcher.set("brave-browser", 0, False)
     reset()
     wait(4500)
-    settings(notificationGlow=False)
+    settings(notificationGlow=False, notificationSummary=False)
     notifications.notify("Unseen")
-    check(frames_during(800) == 0, "notification glow off: no glow")
+    check(frames_during(800) == 0, "notification glow and summary off: nothing")
+    settings(notificationSummary=True)
+    notifications.notify("Summary only")
+    wait(900)
+    check(wisp.property("noticeShown"), "glow off: the summary still shows")
+    settings(notificationSeconds=1)
+    notifications.notify("Short one")
+    wait(1600)
+    check(not wisp.property("noticeShown"), "one-second summary goes after a second")
     reset()
 
     # Paused media goes back to the line after the delay.

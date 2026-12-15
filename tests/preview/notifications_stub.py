@@ -92,9 +92,11 @@ class Store(QObject):
         self.next_id = 1
         self.inhibited = False
 
-    def notify(self, summary, app="Test", urgency=NORMAL, age_ms=0):
+    def notify(self, summary, app="Test", urgency=NORMAL, age_ms=0, body="", icon="", app_icon="",
+               desktop_entry=""):
         row = self._row(NOTIFICATION, summary=summary, applicationName=app, urgency=urgency,
-                        created=QDateTime.currentDateTime().addMSecs(-age_ms))
+                        created=QDateTime.currentDateTime().addMSecs(-age_ms), body=body, iconName=icon,
+                        applicationIconName=app_icon, desktopEntry=desktop_entry)
         self.rows.append(row)
         self.rowsChanged.emit()
         return row
@@ -126,8 +128,12 @@ class Store(QObject):
             "desktopEntry": "", "urgency": NORMAL, "created": QDateTime.currentDateTime(),
             "addedDuringInhibition": self.inhibited, "jobState": STOPPED, "percentage": 0,
             "jobError": 0, "suspendable": False, "killable": False, "jobDetails": None,
+            "body": "", "iconName": "", "applicationIconName": "",
         }
         row.update(values)
+        # Plasma marks all but critical notifications that come in under Do
+        # Not Disturb.
+        row["addedDuringInhibition"] = self.inhibited and row["urgency"] != CRITICAL
         self.next_id += 1
         return row
 
@@ -152,7 +158,7 @@ class Notifications(QAbstractListModel):
     """NotificationManager::Notifications, the filtered model."""
 
     class Roles(IntEnum):
-        NotificationIdRole = Qt.UserRole + 1
+        IdRole = Qt.UserRole + 1
         SummaryRole = 0  # Qt::DisplayRole
         ApplicationNameRole = Qt.UserRole + 2
         DesktopEntryRole = Qt.UserRole + 3
@@ -165,6 +171,9 @@ class Notifications(QAbstractListModel):
         SuspendableRole = Qt.UserRole + 10
         KillableRole = Qt.UserRole + 11
         JobDetailsRole = Qt.UserRole + 12
+        BodyRole = Qt.UserRole + 13
+        IconNameRole = Qt.UserRole + 14
+        ApplicationIconNameRole = Qt.UserRole + 15
 
     class JobState(IntEnum):
         JobStateStopped = STOPPED
@@ -191,12 +200,13 @@ class Notifications(QAbstractListModel):
     settingsChanged = Signal()
 
     NAMES = {
-        Roles.NotificationIdRole: "notificationId", Roles.SummaryRole: "summary",
+        Roles.IdRole: "notificationId", Roles.SummaryRole: "summary",
         Roles.ApplicationNameRole: "applicationName", Roles.DesktopEntryRole: "desktopEntry",
         Roles.CreatedRole: "created", Roles.TypeRole: "type", Roles.UrgencyRole: "urgency",
         Roles.JobStateRole: "jobState", Roles.PercentageRole: "percentage", Roles.JobErrorRole: "jobError",
         Roles.SuspendableRole: "suspendable", Roles.KillableRole: "killable",
-        Roles.JobDetailsRole: "jobDetails",
+        Roles.JobDetailsRole: "jobDetails", Roles.BodyRole: "body", Roles.IconNameRole: "iconName",
+        Roles.ApplicationIconNameRole: "applicationIconName",
     }
 
     def __init__(self, parent=None):
@@ -224,8 +234,10 @@ class Notifications(QAbstractListModel):
         if not self.showNotifications:
             return False
         # Under Do Not Disturb the popups' urgencies leave out all but
-        # critical ones; Plasma drops the rest only if they came in during
-        # it (showAddedDuringInhibition), which comes to the same here.
+        # critical ones; the ones that came in during it stay out after it
+        # ends too (showAddedDuringInhibition).
+        if row["addedDuringInhibition"] and not self.showAddedDuringInhibition:
+            return False
         return bool(row["urgency"] & self.urgencies)
 
     def refilter(self):

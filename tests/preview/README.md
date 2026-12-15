@@ -5,7 +5,7 @@ to see and check the wisp while developing:
 
 - `stubs/` holds small QML stand-ins for the modules that only exist inside
   a Plasma session: Plasma's MPRIS model, its task model, Kirigami's
-  `ImageColors`, and the plasmoid's own C++ `InputRegion`,
+  `ImageColors` and `Icon`, and the plasmoid's own C++ `InputRegion`,
   `ProcessInfo` and `LauncherEntries`.
 - `notifications_stub.py` stands in for Plasma's notification model
   (`org.kde.notificationmanager`): its jobs, notifications, server and
@@ -15,7 +15,8 @@ to see and check the wisp while developing:
 
 It goes through idle, hover, playing, expanded, paused and stopped, then a
 file copy, a download, several at once, finished, failed and cancelled
-jobs, notifications with and without Do Not Disturb, and then every
+jobs, notifications with and without Do Not Disturb (the glow, then the
+summary alone, over music, hovered and clicked), and then every
 setting changed while it runs (position, size, line, glow, accent, sources,
 the pause delay, full-screen windows, right-click). It saves a picture
 of each state, and checks the input area, the buttons, the click that

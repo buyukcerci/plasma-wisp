@@ -1,3 +1,4 @@
 module org.kde.kirigami
 ImageColors 1.0 ImageColors.qml
 singleton ImageColorsTest 1.0 ImageColorsTest.qml
+Icon 1.0 Icon.qml
