@@ -26,7 +26,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PySide6.QtCore import Property, QEventLoop, QObject, QPoint, QPointF, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QEventLoop, QObject, QPoint, QPointF, QRect, QRectF, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QImage, QLinearGradient, QPainter
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow
@@ -684,7 +684,8 @@ def main():
     defaults = {name: controller.property(name) for name in (
         "position", "edgeOffset", "sizePercent", "lineLength", "lineThickness", "hideIdleLine",
         "hideOnFullScreen", "colorMode", "glowPercent", "accentSource", "customAccent", "showMedia", "showJobs",
-        "showDownloads", "notificationGlow", "notificationSummary", "notificationSeconds", "pauseHideDelay")}
+        "showDownloads", "notificationGlow", "notificationSummary", "notificationSeconds", "pauseHideDelay",
+        "underWindow")}
 
     def settings(**values):
         for name, value in values.items():
@@ -951,6 +952,94 @@ def main():
     reset()
     settings(systemDark=True)
     cx = window.width() // 2
+
+    # A window under the wisp, such as a maximized browser with its tabs along
+    # the top: the wisp steps aside by default.
+    def under(*windows):
+        tasks_test.setProperty("windows", [dict({"appId": "brave-origin", "pid": 500, "lastActivated": 0}, **w)
+                                           for w in windows])
+        wait(700)
+
+    def tucked():
+        return controller.property("tucked")
+
+    def maximized_top():
+        return controller.property("topInset")
+
+    maximized = {"geometry": QRect(0, 0, 1920, 1040), "maximized": True}
+    under(maximized)
+    check(tucked() and wisp.property("tucked"), "a maximized window: tucked")
+    check(window.property("inputRect").width() == 0, "tucked: every click goes to the window")
+    check(wisp.property("height") == 2, f"tucked: a slim line ({wisp.property('height')})")
+    check(wisp.property("y") == 0 and alpha_at(cx, 0) > 0, f"tucked: the line lies at the screen edge ({wisp.property('y')})")
+    check(frames_during(800) == 0, "tucked: nothing repaints")
+    shot("40-tucked")
+    # Music comes out for a few seconds, then goes back to the line.
+    play()
+    check(collapsed() == "media" and hit()[2] == 316, f"tucked, music starts: it comes out {hit()}")
+    shot("41-tucked-peek")
+    wait(4000)
+    check(tucked() and collapsed() == "line" and window.property("inputRect").width() == 0,
+          "then tucked again, as the line")
+    check(alpha_at(cx, 0) > 0, "tucked music: the line stays lit")
+    check(frames_during(800) == 0, "tucked music: nothing repaints")
+    player.set(playbackStatus=PAUSED)
+    wait(300)
+    check(not tucked() and collapsed() == "media", "pause: out again")
+    # The pointer keeps it out, and it goes soon after the pointer leaves.
+    move(cx, 30)
+    wait(4500)
+    check(not tucked() and wisp.property("expanded"), "hovered: it stays out, open")
+    move(2, 150)
+    wait(2300)
+    check(tucked(), "pointer gone: tucked again")
+    # The keyboard shortcut brings it out and puts it back.
+    controller.peek()
+    wait(600)
+    check(not tucked() and hit()[2] == 316, "shortcut: out")
+    controller.peek()
+    wait(600)
+    check(tucked(), "shortcut again: tucked")
+    stop()
+    # A notification's summary still shows.
+    settings(notificationGlow=False)
+    notifications.notify("Tucked notice")
+    wait(900)
+    check(wisp.property("noticeShown") and hit()[2] == 396, f"tucked: a summary still shows {hit()}")
+    wait(5500)
+    check(tucked() and window.property("inputRect").width() == 0, "and goes back to the tucked line")
+    reset()
+    # Windows that are not under it.
+    under({"geometry": QRect(1100, 300, 600, 400)})
+    check(not tucked() and hit()[2] == 176, f"a window lower down: not tucked {hit()}")
+    under({"geometry": QRect(0, 0, 600, 900)})
+    check(not tucked(), "a window at the top, beside the wisp: not tucked")
+    under(dict(maximized, minimized=True))
+    check(not tucked(), "a minimized window: not tucked")
+    under({"geometry": QRect(1920, 0, 1920, 1040), "maximized": True, "screen": QRect(1920, 0, 1920, 1080)})
+    check(not tucked(), "a maximized window on another screen: not tucked")
+    # A top panel: maximized windows start below it, and so does the wisp.
+    under({"geometry": QRect(0, 44, 1920, 996), "maximized": True})
+    check(tucked() and maximized_top() == 44, "below a top panel: tucked")
+    under({"geometry": QRect(500, 120, 900, 600)})
+    check(not tucked(), "a window clear of the wisp below the panel: not tucked")
+    controller.setProperty("availableScreenRect", QRectF(0, 30, 1920, 1050))
+    under({"geometry": QRect(500, 60, 900, 600)})
+    check(tucked(), "the desktop's free area: the wisp's spot is below its 30 px panel")
+    controller.setProperty("availableScreenRect", QRectF())
+    # Make room: a strip as tall as the capsule is reserved, nothing tucks.
+    under(maximized)
+    settings(underWindow=1)
+    check(window.property("reservedSize") == 10 + 40 + 6 and not tucked(),
+          f"make room: reserves {window.property('reservedSize')} px")
+    settings(position=1)
+    check(window.property("reservedSize") == 0 and tucked(), "make room in a corner: steps aside instead")
+    settings(position=0, underWindow=2)
+    check(window.property("reservedSize") == 0 and not tucked() and hit()[2] == 176, f"stay on top: as before {hit()}")
+    reset()
+    check(window.property("reservedSize") == 0 and tucked(), "step aside is the default")
+    under()
+    check(not tucked() and hit()[2] == 176, f"the window gone: the line takes the pointer again {hit()}")
 
     # Right-clicking the wisp asks for the settings.
     asked = []
