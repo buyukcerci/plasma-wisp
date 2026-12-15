@@ -538,6 +538,193 @@ def main():
     notification_server.setProperty("inhibited", False)
     wait(200)
 
+    # The settings, changed while the wisp runs.
+    controller = engine.rootObjects()[0]
+    defaults = {name: controller.property(name) for name in (
+        "position", "edgeOffset", "sizePercent", "lineLength", "lineThickness", "hideIdleLine",
+        "hideOnFullScreen", "glowPercent", "accentSource", "customAccent", "showMedia", "showJobs",
+        "showDownloads", "notificationGlow", "pauseHideDelay")}
+
+    def settings(**values):
+        for name, value in values.items():
+            controller.setProperty(name, value)
+        wait(900)
+
+    def reset():
+        settings(**defaults)
+
+    def alpha_at(x, y):
+        return window.grabWindow().pixelColor(x, y).alpha()
+
+    def play():
+        mpris_test.setProperty("player", player)
+        player.set(playbackStatus=PLAYING)
+        wait(1300)
+
+    def stop():
+        player.set(playbackStatus=STOPPED)
+        mpris_test.setProperty("player", None)
+        wait(2000)
+
+    check(defaults["position"] == 0 and defaults["sizePercent"] == 100 and defaults["glowPercent"] == 100
+          and defaults["pauseHideDelay"] == 120, "settings start at their defaults")
+
+    # Bottom center: the wisp sits at the bottom edge and grows upward.
+    settings(position=3, edgeOffset=20)
+    h = window.height()
+    check(h == 310 + 20, f"bottom: room for the offset ({h})")
+    check(hit() == (cx - 88, h - 20 - 4 - 10, 176, 10 + 4 + 20), f"bottom: input area from the line to the edge {hit()}")
+    shot("20-bottom-idle")
+    play()
+    check(hit() == (cx - 158, h - 20 - 40 - 10, 316, 10 + 40 + 20), f"bottom: capsule grows upward {hit()}")
+    move(cx, h - 40)
+    wait(900)
+    check(wisp.property("expanded"), "bottom: hover expands it")
+    check(hit() == (cx - 208, h - 20 - 124 - 10, 416, 10 + 124 + 20), f"bottom: expanded upward {hit()}")
+    shot("21-bottom-expanded")
+    # Out of the way of every position.
+    move(2, 150)
+    wait(800)
+
+    # The corners.
+    settings(position=1, edgeOffset=10)
+    check(hit() == (24 - 8, 0, 316, 60), f"top left: the capsule starts at the left {hit()}")
+    shot("22-top-left")
+    settings(position=2)
+    check(hit() == (window.width() - 24 - 300 - 8, 0, 316, 60), f"top right: ends at the right {hit()}")
+    shot("23-top-right")
+    reset()
+
+    # Larger: the window grows, the input area follows the shown size.
+    settings(sizePercent=150)
+    cx = window.width() // 2
+    check(window.width() == 720 + 48, f"150%: the window grows ({window.width()})")
+    check(hit() == (cx - 150 * 1.5 - 12, 0, 474, 10 + 60 + 15), f"150%: capsule input area {hit()}")
+    shot("24-large")
+    stop()
+    check(hit() == (cx - 80 - 12, 0, 184, 10 + 4 + 15), f"150%: the line keeps its length on screen {hit()}")
+    reset()
+    cx = window.width() // 2
+
+    # Line length and thickness.
+    settings(lineLength=240, lineThickness=6)
+    check(hit() == (cx - 120 - 8, 0, 256, 26), f"a longer, thicker line {hit()}")
+    shot("25-long-line")
+    reset()
+
+    # The idle line hidden: nothing shows and every click goes through, until
+    # something happens.
+    settings(hideIdleLine=True)
+    check(window.property("inputRect").width() == 0, "hidden line: no input area")
+    check(alpha_at(cx, 12) == 0, "hidden line: nothing drawn")
+    check(frames_during(800) == 0, "hidden line: nothing repaints")
+    notifications.notify("Hello again")
+    wait(300)
+    check(alpha_at(cx, 12) > 0, "hidden line: a notification shows it while it glows")
+    shot("26-hidden-line-glow")
+    wait(2500)
+    check(alpha_at(cx, 12) == 0, "hidden line: gone again after the glow")
+    play()
+    check(hit() == (cx - 158, 0, 316, 60), f"hidden line: music still shows the capsule {hit()}")
+    stop()
+    reset()
+
+    # Glow off and stronger.
+    play()
+    below = (cx, 10 + 40 + 8)
+    glow_alpha = alpha_at(*below)
+    settings(glowPercent=0)
+    check(glow_alpha > 0 and alpha_at(*below) == 0, f"glow off: no glow under the capsule ({glow_alpha})")
+    shot("27-no-glow")
+    settings(glowPercent=150)
+    check(alpha_at(*below) > glow_alpha, "glow 150%: a stronger glow")
+    reset()
+
+    # The accent color.
+    check(accent() == "#ff8a5b", "accent from the cover by default")
+    settings(accentSource=1)
+    check(accent() == "#3daee9", "system accent, even with a cover")
+    settings(accentSource=2, customAccent=QColor("#e040a0"))
+    check(accent() == "#e040a0", "custom accent")
+    stop()
+    check(accent() == "#e040a0", "custom accent without music")
+    reset()
+
+    # Sources off.
+    play()
+    settings(showMedia=False)
+    check(collapsed() == "line", "music off: the line, though music plays")
+    settings(showMedia=True)
+    check(collapsed() == "media", "music on again: the capsule")
+    stop()
+    job = notifications.add_job(summary="Copying", percentage=20, text="a.txt to Documents")
+    launcher.set("brave-browser", 30, True)
+    wait(900)
+    check(sorted(activities()) == ["Copying", "Downloading"], f"a copy and a download {activities()}")
+    settings(showJobs=False)
+    check(activities() == ["Downloading"], f"jobs off: only the download {activities()}")
+    settings(showDownloads=False)
+    check(collapsed() == "line", "jobs and downloads off: the line")
+    settings(showJobs=True)
+    check(activities() == ["Copying"], f"jobs on again {activities()}")
+    notifications.update(job.row, jobState=0, jobError=0, percentage=100)
+    launcher.set("brave-browser", 0, False)
+    reset()
+    wait(4500)
+    settings(notificationGlow=False)
+    notifications.notify("Unseen")
+    check(frames_during(800) == 0, "notification glow off: no glow")
+    reset()
+
+    # Paused media goes back to the line after the delay.
+    settings(pauseHideDelay=1)
+    play()
+    player.set(playbackStatus=PAUSED)
+    wait(500)
+    check(collapsed() == "media", "just paused: still the capsule")
+    wait(2500)
+    check(collapsed() == "line", "paused past the delay: the line")
+    player.set(playbackStatus=PLAYING)
+    wait(600)
+    check(collapsed() == "media", "playing again: the capsule")
+    stop()
+    reset()
+
+    # A full-screen window on the wisp's screen hides it.
+    screen = window.property("screenGeometry")
+    elsewhere = screen.translated(screen.width(), 0)
+    play()
+    tasks_test.setProperty("windows", [{"appId": "mpv", "pid": 700, "lastActivated": 0, "fullScreen": True,
+                                        "screen": screen}])
+    tasks_test.setProperty("active", 0)
+    wait(600)
+    check(window.property("inputRect").width() == 0 and not stage.isVisible(), "full screen: hidden")
+    settings(hideOnFullScreen=False)
+    check(stage.isVisible() and hit()[2] == 316, "full screen, hiding off: shown")
+    reset()
+    tasks_test.setProperty("windows", [{"appId": "mpv", "pid": 700, "lastActivated": 0, "fullScreen": True,
+                                        "screen": elsewhere}])
+    wait(600)
+    check(stage.isVisible(), "full screen on another screen: shown")
+    tasks_test.setProperty("windows", [{"appId": "mpv", "pid": 700, "lastActivated": 0, "fullScreen": False,
+                                        "screen": screen}])
+    wait(600)
+    check(stage.isVisible() and hit()[2] == 316, "not full screen: shown")
+    tasks_test.setProperty("active", -1)
+    stop()
+
+    # Right-clicking the wisp asks for the settings.
+    asked = []
+    controller.configureRequested.connect(lambda: asked.append(True))
+    QTest.mouseClick(window, Qt.RightButton, Qt.NoModifier, QPoint(cx, 8))
+    wait(200)
+    check(asked == [True], "right-click opens the settings")
+    left = []
+    controller.configureRequested.connect(lambda: left.append(True))
+    click(cx, 8)
+    wait(200)
+    check(not left, "a left click does not")
+
     qml_warnings = [w for w in warnings if "ui/" in w or "Preview" in w]
     for w in qml_warnings:
         print("QML warning:", w)

@@ -15,7 +15,9 @@ to see and check the wisp while developing:
 
 It goes through idle, hover, playing, expanded, paused and stopped, then a
 file copy, a download, several at once, finished, failed and cancelled
-jobs, and notifications with and without Do Not Disturb. It saves a picture
+jobs, notifications with and without Do Not Disturb, and then every
+setting changed while it runs (position, size, line, glow, accent, sources,
+the pause delay, full-screen windows, right-click). It saves a picture
 of each state, and checks the input area, the buttons, the click that
 raises the player or opens the folder, the cover color, the trail's
 progress, the glow, and that nothing repaints while the wisp rests.
@@ -26,7 +28,7 @@ Under no display it needs Xvfb (and, for Qt's xcb plugin, libxcb-cursor0).
 pip install PySide6
 python3 tests/preview/preview.py /tmp/wisp-preview
 # with no display:
-xvfb-run -a python3 tests/preview/preview.py /tmp/wisp-preview
+xvfb-run -a -s "-screen 0 1920x1080x24" python3 tests/preview/preview.py /tmp/wisp-preview
 ```
 
 The stand-ins only mimic the parts of each module that the wisp uses, so a
