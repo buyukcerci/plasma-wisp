@@ -1,0 +1,4 @@
+module org.kde.plasma.private.mpris
+Mpris2Model 1.0 Mpris2Model.qml
+PlaybackStatus 1.0 PlaybackStatus.qml
+singleton MprisTest 1.0 MprisTest.qml
