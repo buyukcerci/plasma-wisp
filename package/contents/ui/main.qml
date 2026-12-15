@@ -51,7 +51,28 @@ PlasmoidItem {
         }
     }
 
+    // The wisp follows the settings as they change (config/main.xml).
     WispController {
         systemAccent: Kirigami.Theme.highlightColor
+
+        position: Plasmoid.configuration.position
+        edgeOffset: Plasmoid.configuration.edgeOffset
+        sizePercent: Plasmoid.configuration.sizePercent
+        lineLength: Plasmoid.configuration.lineLength
+        lineThickness: Plasmoid.configuration.lineThickness
+        hideIdleLine: Plasmoid.configuration.hideIdleLine
+        hideOnFullScreen: Plasmoid.configuration.hideOnFullScreen
+        glowPercent: Plasmoid.configuration.glowPercent
+        accentSource: Plasmoid.configuration.accentSource
+        customAccent: Plasmoid.configuration.customAccent
+        showMedia: Plasmoid.configuration.showMedia
+        showJobs: Plasmoid.configuration.showJobs
+        showDownloads: Plasmoid.configuration.showDownloads
+        notificationGlow: Plasmoid.configuration.notificationGlow
+        pauseHideDelay: Plasmoid.configuration.pauseHideDelay
+
+        // Right-clicking the wisp opens the settings, since the widget
+        // itself is out of sight.
+        onConfigureRequested: Plasmoid.internalAction("configure")?.trigger()
     }
 }

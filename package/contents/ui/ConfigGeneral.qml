@@ -1,0 +1,226 @@
+/*
+    SPDX-FileCopyrightText: 2026 Plasma Wisp contributors
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+
+import org.kde.kcmutils as KCM
+import org.kde.kirigami as Kirigami
+import org.kde.kquickcontrols as KQuickControls
+
+/*
+ * The settings page (right-click the widget in edit mode > Configure, or
+ * right-click the wisp). Each cfg_ property is a setting from
+ * config/main.xml; Plasma saves them on Apply, and the wisp follows at once.
+ */
+KCM.SimpleKCM {
+    id: page
+
+    property int cfg_position
+    property alias cfg_edgeOffset: edgeOffsetBox.value
+    property alias cfg_sizePercent: sizeBox.value
+    property alias cfg_lineLength: lineLengthBox.value
+    property alias cfg_lineThickness: lineThicknessBox.value
+    property alias cfg_hideIdleLine: hideIdleLineBox.checked
+    property alias cfg_hideOnFullScreen: hideOnFullScreenBox.checked
+    property int cfg_glowPercent
+    property int cfg_accentSource
+    property color cfg_customAccent
+    property alias cfg_showMedia: showMediaBox.checked
+    property alias cfg_showJobs: showJobsBox.checked
+    property alias cfg_showDownloads: showDownloadsBox.checked
+    property alias cfg_notificationGlow: notificationGlowBox.checked
+    property int cfg_pauseHideDelay
+
+    Kirigami.FormLayout {
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: qsTr("Placement")
+        }
+
+        QQC2.ComboBox {
+            Kirigami.FormData.label: qsTr("Position:")
+            model: [qsTr("Top center"), qsTr("Top left"), qsTr("Top right"), qsTr("Bottom center")]
+            currentIndex: page.cfg_position
+            onActivated: index => page.cfg_position = index
+        }
+
+        RowLayout {
+            Kirigami.FormData.label: qsTr("Distance from the edge:")
+            QQC2.SpinBox {
+                id: edgeOffsetBox
+                from: 0
+                to: 300
+                editable: true
+            }
+            QQC2.Label {
+                text: qsTr("px")
+            }
+        }
+
+        QQC2.CheckBox {
+            id: hideOnFullScreenBox
+            Kirigami.FormData.label: qsTr("Full screen:")
+            text: qsTr("Hide while a full-screen window is active")
+        }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: qsTr("Size")
+        }
+
+        RowLayout {
+            Kirigami.FormData.label: qsTr("Capsule size:")
+            QQC2.SpinBox {
+                id: sizeBox
+                from: 50
+                to: 200
+                stepSize: 10
+                editable: true
+            }
+            QQC2.Label {
+                text: qsTr("%")
+            }
+        }
+
+        RowLayout {
+            Kirigami.FormData.label: qsTr("Line length:")
+            QQC2.SpinBox {
+                id: lineLengthBox
+                from: 40
+                to: 600
+                stepSize: 10
+                editable: true
+            }
+            QQC2.Label {
+                text: qsTr("px")
+            }
+        }
+
+        RowLayout {
+            Kirigami.FormData.label: qsTr("Line thickness:")
+            QQC2.SpinBox {
+                id: lineThicknessBox
+                from: 1
+                to: 16
+                editable: true
+            }
+            QQC2.Label {
+                text: qsTr("px")
+            }
+        }
+
+        QQC2.CheckBox {
+            id: hideIdleLineBox
+            Kirigami.FormData.label: qsTr("When idle:")
+            text: qsTr("Hide the line, show only when something happens")
+        }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: qsTr("Look")
+        }
+
+        RowLayout {
+            Kirigami.FormData.label: qsTr("Glow:")
+            QQC2.Slider {
+                id: glowSlider
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                from: 0
+                to: 150
+                stepSize: 10
+                snapMode: QQC2.Slider.SnapAlways
+                value: page.cfg_glowPercent
+                onMoved: page.cfg_glowPercent = Math.round(value)
+            }
+            QQC2.Label {
+                text: glowSlider.value === 0 ? qsTr("Off") : qsTr("%1%").arg(Math.round(glowSlider.value))
+            }
+        }
+
+        QQC2.ButtonGroup {
+            id: accentGroup
+        }
+
+        QQC2.RadioButton {
+            Kirigami.FormData.label: qsTr("Accent color:")
+            QQC2.ButtonGroup.group: accentGroup
+            text: qsTr("From the cover art, else the system's")
+            checked: page.cfg_accentSource === 0
+            onToggled: if (checked) page.cfg_accentSource = 0
+        }
+
+        QQC2.RadioButton {
+            QQC2.ButtonGroup.group: accentGroup
+            text: qsTr("System accent color")
+            checked: page.cfg_accentSource === 1
+            onToggled: if (checked) page.cfg_accentSource = 1
+        }
+
+        RowLayout {
+            QQC2.RadioButton {
+                QQC2.ButtonGroup.group: accentGroup
+                text: qsTr("Custom:")
+                checked: page.cfg_accentSource === 2
+                onToggled: if (checked) page.cfg_accentSource = 2
+            }
+            KQuickControls.ColorButton {
+                enabled: page.cfg_accentSource === 2
+                color: page.cfg_customAccent
+                onColorChanged: page.cfg_customAccent = color
+            }
+        }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: qsTr("Activity")
+        }
+
+        QQC2.CheckBox {
+            id: showMediaBox
+            Kirigami.FormData.label: qsTr("Show:")
+            text: qsTr("Music and videos")
+        }
+
+        QQC2.CheckBox {
+            id: showJobsBox
+            text: qsTr("File copies and other jobs")
+        }
+
+        QQC2.CheckBox {
+            id: showDownloadsBox
+            text: qsTr("Downloads and other app progress")
+        }
+
+        QQC2.CheckBox {
+            id: notificationGlowBox
+            text: qsTr("A glow when a notification pops up")
+        }
+
+        QQC2.ComboBox {
+            id: pauseBox
+
+            // Seconds; 0 keeps paused media up.
+            readonly property var delays: [0, 30, 60, 120, 300, 600]
+
+            Kirigami.FormData.label: qsTr("Paused media:")
+            enabled: showMediaBox.checked
+            model: [qsTr("Stays until it stops"), qsTr("Goes after 30 seconds"), qsTr("Goes after 1 minute"),
+                    qsTr("Goes after 2 minutes"), qsTr("Goes after 5 minutes"), qsTr("Goes after 10 minutes")]
+            currentIndex: Math.max(0, delays.indexOf(page.cfg_pauseHideDelay))
+            onActivated: index => page.cfg_pauseHideDelay = delays[index]
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.largeSpacing
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.disabledTextColor
+            text: qsTr("Changes show on the wisp as soon as you press Apply. Right-click the wisp to open these settings again.")
+        }
+    }
+}

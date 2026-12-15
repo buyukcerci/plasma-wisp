@@ -25,6 +25,9 @@ find_package(Plasma ${PLASMA_MIN_VERSION} REQUIRED)
 # Needed at runtime only; checked here so a missing package shows up early.
 ecm_find_qmlmodule(org.kde.layershell 1.0)
 ecm_find_qmlmodule(org.kde.kirigami)
+# The settings page.
+ecm_find_qmlmodule(org.kde.kcmutils)
+ecm_find_qmlmodule(org.kde.kquickcontrols)
 # From plasma-workspace: Plasma's MPRIS, task and notification models.
 ecm_find_qmlmodule(org.kde.plasma.private.mpris)
 ecm_find_qmlmodule(org.kde.taskmanager)

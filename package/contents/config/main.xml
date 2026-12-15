@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    SPDX-FileCopyrightText: 2026 Plasma Wisp contributors
+    SPDX-License-Identifier: GPL-2.0-or-later
+-->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+
+  <group name="General">
+    <!-- Placement and size -->
+    <entry name="position" type="Int">
+      <label>Where the wisp sits: 0 top center, 1 top left, 2 top right, 3 bottom center</label>
+      <default>0</default>
+      <min>0</min>
+      <max>3</max>
+    </entry>
+    <entry name="edgeOffset" type="Int">
+      <label>Distance from the screen edge, in pixels</label>
+      <default>10</default>
+      <min>0</min>
+      <max>300</max>
+    </entry>
+    <entry name="sizePercent" type="Int">
+      <label>Size of the capsule and its contents, in percent</label>
+      <default>100</default>
+      <min>50</min>
+      <max>200</max>
+    </entry>
+    <entry name="lineLength" type="Int">
+      <label>Length of the idle line, in pixels</label>
+      <default>160</default>
+      <min>40</min>
+      <max>600</max>
+    </entry>
+    <entry name="lineThickness" type="Int">
+      <label>Thickness of the idle line, in pixels</label>
+      <default>4</default>
+      <min>1</min>
+      <max>16</max>
+    </entry>
+    <entry name="hideIdleLine" type="Bool">
+      <label>Show nothing while idle, only when something happens</label>
+      <default>false</default>
+    </entry>
+    <entry name="hideOnFullScreen" type="Bool">
+      <label>Hide while a full-screen window is active on the same screen</label>
+      <default>true</default>
+    </entry>
+
+    <!-- Look -->
+    <entry name="glowPercent" type="Int">
+      <label>Strength of the glow, in percent (0 is off)</label>
+      <default>100</default>
+      <min>0</min>
+      <max>150</max>
+    </entry>
+    <entry name="accentSource" type="Int">
+      <label>Accent color: 0 from the cover art, 1 system accent, 2 custom color</label>
+      <default>0</default>
+      <min>0</min>
+      <max>2</max>
+    </entry>
+    <entry name="customAccent" type="Color">
+      <label>The custom accent color</label>
+      <default>#3daee9</default>
+    </entry>
+
+    <!-- What it shows -->
+    <entry name="showMedia" type="Bool">
+      <label>Show music and other media</label>
+      <default>true</default>
+    </entry>
+    <entry name="showJobs" type="Bool">
+      <label>Show file copies and other jobs</label>
+      <default>true</default>
+    </entry>
+    <entry name="showDownloads" type="Bool">
+      <label>Show downloads and other app progress</label>
+      <default>true</default>
+    </entry>
+    <entry name="notificationGlow" type="Bool">
+      <label>Glow when a notification pops up</label>
+      <default>true</default>
+    </entry>
+    <entry name="pauseHideDelay" type="Int">
+      <label>Seconds before paused media goes back to the line (0: never)</label>
+      <default>120</default>
+      <min>0</min>
+      <max>3600</max>
+    </entry>
+  </group>
+</kcfg>
