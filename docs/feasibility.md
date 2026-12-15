@@ -1,11 +1,11 @@
-# Feasibility: a floating island on Plasma 6
+# Feasibility: a floating Plasma Wisp on Plasma 6
 
 Date: 2026-12-15
 Target: KDE Plasma 6 on Wayland (KWin). X11 is a secondary note at the end.
 
 ## Question
 
-Can Plasma Island be a free-floating pill near the top center of the screen,
+Can Plasma Wisp be a free-floating, island-style pill near the top center of the screen,
 rather than a widget inside a panel, while still:
 
 1. staying above normal windows,
@@ -20,9 +20,9 @@ rather than a widget inside a panel, while still:
 ## Short answer
 
 Yes. The recommended design is a **plasmoid that runs inside `plasmashell`
-and opens its own layer-shell window** for the island. Running inside
+and opens its own layer-shell window** for the wisp. Running inside
 `plasmashell` is what gives access to the job and notification models; the
-layer-shell window is what makes the island float.
+layer-shell window is what makes the wisp float.
 
 A standalone app also works for the window itself, but it cannot get KJob
 progress or Plasma's notifications through the normal libraries, because
@@ -59,8 +59,8 @@ How each requirement maps:
 | Top-center placement | Anchor `AnchorTop` only; the compositor centers the surface horizontally. Use `margins.top` for the gap. `exclusionZone: -1` or `0` so windows are not pushed down. |
 | No focus stealing | `keyboardInteractivity: KeyboardInteractivityNone`. Switch to `OnDemand` only while an expanded view needs typing (if ever). |
 | Click-through outside the pill | A layer surface receives input over its whole area, transparent pixels included. Set the Wayland input region to the pill's shape with `QWindow::setMask()` (QtWayland maps it to `wl_surface.set_input_region`). Needs a few lines of C++, since QML `Window` has no mask property. To verify in the first prototype. |
-| Smooth hover animation | Two options: (a) resize the surface on every frame, which costs a compositor configure round trip per size change and tends to stutter; (b) make the surface as large as the fully expanded island, keep it transparent, animate the pill inside it with QML, and update the input mask as it grows. Option (b) is the usual approach and is recommended. |
-| Multi-monitor | One island window per `QScreen`, created and destroyed on `screenAdded`/`screenRemoved`, or a single island with `wantsToBeOnActiveScreen: true` that follows the active output. Make it a setting. |
+| Smooth hover animation | Two options: (a) resize the surface on every frame, which costs a compositor configure round trip per size change and tends to stutter; (b) make the surface as large as the fully expanded wisp, keep it transparent, animate the pill inside it with QML, and update the input mask as it grows. Option (b) is the usual approach and is recommended. |
+| Multi-monitor | One wisp window per `QScreen`, created and destroyed on `screenAdded`/`screenRemoved`, or a single wisp with `wantsToBeOnActiveScreen: true` that follows the active output. Make it a setting. |
 | Blur behind the pill | `KWindowEffects::enableBlurBehind(window, region)` from KWindowSystem with the pill's rounded region. To verify on a layer surface in the prototype. |
 
 ### 2. Raising the owning window
@@ -120,16 +120,16 @@ method calls on objects that only the server owns.
 | B. Standalone Qt/QML app with LayerShellQt | Yes | Yes | Yes | Yes | MPRIS, LauncherEntry, windows. No KJob; notifications only via bus monitoring | Yes if not Flatpak | Good fallback; also portable to other layer-shell compositors |
 | C. Plasmoid in a floating, transparent, "fit content" top panel | Looks floating, is a panel | Only outside the panel | Poor: growing means resizing the panel or opening a popup | Popups take focus | All | Yes | Simplest, but the hover expansion is the weak spot; fit-content floating panels also have known sizing bugs |
 | D. `PlasmaCore.Dialog` / plasma-shell surface role (`notification`, `onscreendisplay`) | Yes, plasmashell positions it via `set_position` | Needs mask | OK | Mostly | All (inside plasmashell) | Yes | Works, but this is Plasma-internal API; layer shell does the same job with a public, documented protocol |
-| E. KWin script or effect | Effects can draw overlays | n/a | Yes | Yes | None of the D-Bus models; scripts run in KWin's JS sandbox | Yes (KWin owns windows) | Not suitable as the main UI; useful later as a helper (for example hiding the island when a window is under it) |
+| E. KWin script or effect | Effects can draw overlays | n/a | Yes | Yes | None of the D-Bus models; scripts run in KWin's JS sandbox | Yes (KWin owns windows) | Not suitable as the main UI; useful later as a helper (for example hiding the wisp when a window is under it) |
 
 ## Recommended architecture
 
 ```
 plasmashell process
-└── Plasma Island plasmoid (QML + small C++ plugin)
+└── Plasma Wisp plasmoid (QML + small C++ plugin)
     ├── Compact representation: tiny or hidden; only hosts the logic.
     │   (It must live in some containment: the desktop or a panel.)
-    ├── IslandController (C++ / QML)
+    ├── WispController (C++ / QML)
     │   ├── MprisSource        ── MPRIS2 over D-Bus
     │   ├── JobsSource         ── NotificationManager.JobsModel
     │   ├── NotificationSource ── NotificationManager.NotificationsModel
@@ -137,7 +137,7 @@ plasmashell process
     │   └── ActivityModel      ── merged, prioritized list of activities
     ├── WindowResolver         ── TaskManager.TasksModel: app id → window,
     │                             requestActivate() on click
-    └── IslandWindow (one per screen, or one on the active screen)
+    └── WispWindow (one per screen, or one on the active screen)
         ├── QML Window + org.kde.layershell attached properties
         │   anchors: top, layer: Top (setting: Overlay),
         │   keyboardInteractivity: None, exclusionZone: -1
@@ -153,7 +153,7 @@ set.
 ## Risks and open questions
 
 - **Duplicate notifications.** Plasma will still show its own notification
-  popups. Decide whether the island only shows ongoing items (media, jobs,
+  popups. Decide whether the wisp only shows ongoing items (media, jobs,
   progress) and leaves one-off notifications to Plasma, or offers a "do not
   disturb"-style hand-off.
 - **Plasmoid hosting.** A plasmoid has to be placed somewhere. Placing it on
@@ -162,13 +162,16 @@ set.
 - **Input mask and blur on layer surfaces** need to be confirmed in the first
   prototype on current Plasma.
 - **Fullscreen apps and games.** Default to `LayerTop` so fullscreen windows
-  cover the island; offer `LayerOverlay` as a setting.
+  cover the wisp; offer `LayerOverlay` as a setting.
 - **Library stability.** `libtaskmanager` and `libnotificationmanager` are
   Plasma's own libraries, not frameworks with API guarantees. Pin to Plasma 6
   and expect small changes between minor releases.
-- **Name clash.** A public GPL-2.0-or-later project called `plasma-island`
-  already exists (github.com/Phobby/plasma-island) using the same plasmoid +
-  own-window approach. Consider a different name before publishing.
+- **Naming.** The project was first called Plasma Island, but a public
+  `plasma-island` project with the same approach already exists
+  (github.com/Phobby/plasma-island). Plain "Wisp" is also taken by several
+  small Linux desktop tools (a Hyprland island shell, Wayland widget and
+  notification daemons). "Plasma Wisp" had no matches on GitHub as of
+  2026-12-15.
 
 ## Prior art
 
