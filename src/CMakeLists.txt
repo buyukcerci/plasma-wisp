@@ -11,11 +11,14 @@ ecm_add_qml_module(plasmawispprivate
 target_sources(plasmawispprivate PRIVATE
     inputregion.cpp
     inputregion.h
+    launcherentries.cpp
+    launcherentries.h
     processinfo.cpp
     processinfo.h
 )
 
 target_link_libraries(plasmawispprivate PRIVATE
+    Qt::DBus
     Qt::Gui
     Qt::Qml
 )
