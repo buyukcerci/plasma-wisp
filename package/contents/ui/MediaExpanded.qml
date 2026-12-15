@@ -13,7 +13,6 @@ import QtQuick.Layouts
 ContentLayer {
     id: expanded
 
-    property color accentColor: "#3daee9"
     property url artUrl
     property string title
     property string artist
@@ -58,7 +57,7 @@ ContentLayer {
                 Layout.preferredHeight: 56
                 radius: 12
                 source: expanded.artUrl
-                accentColor: expanded.accentColor
+                accentColor: expanded.tone.accent
             }
 
             ColumnLayout {
@@ -68,7 +67,7 @@ ContentLayer {
                 Text {
                     Layout.fillWidth: true
                     text: expanded.title
-                    color: "#e9ecf3"
+                    color: expanded.tone.text
                     font.pixelSize: 15
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
@@ -79,7 +78,7 @@ ContentLayer {
                     Layout.fillWidth: true
                     visible: text.length > 0
                     text: expanded.artist
-                    color: "#9aa3b5"
+                    color: expanded.tone.textSecondary
                     font.pixelSize: 13
                     elide: Text.ElideRight
                     maximumLineCount: 1
@@ -89,7 +88,7 @@ ContentLayer {
                     Layout.fillWidth: true
                     visible: text.length > 0
                     text: expanded.playerName
-                    color: "#8a93a6"
+                    color: expanded.tone.textMuted
                     font.pixelSize: 11
                     elide: Text.ElideRight
                     maximumLineCount: 1
@@ -100,7 +99,7 @@ ContentLayer {
             EqBars {
                 Layout.alignment: Qt.AlignTop | Qt.AlignRight
                 Layout.topMargin: 4
-                color: expanded.accentColor
+                color: expanded.tone.ink
                 playing: expanded.playing
             }
         }
@@ -112,7 +111,7 @@ ContentLayer {
             Text {
                 visible: expanded.length > 0
                 text: expanded.formatTime(expanded.position)
-                color: "#9aa3b5"
+                color: expanded.tone.textSecondary
                 font.pixelSize: 11
                 font.features: { "tnum": 1 }
             }
@@ -120,7 +119,7 @@ ContentLayer {
             ProgressBar {
                 Layout.fillWidth: true
                 implicitHeight: 3
-                accentColor: expanded.accentColor
+                tone: expanded.tone
                 percent: 100 * expanded.position / Math.max(1, expanded.length)
                 animated: false
                 // Keeps the buttons on the right when there is no progress.
@@ -130,13 +129,13 @@ ContentLayer {
             Text {
                 visible: expanded.length > 0
                 text: expanded.formatTime(expanded.length)
-                color: "#9aa3b5"
+                color: expanded.tone.textSecondary
                 font.pixelSize: 11
                 font.features: { "tnum": 1 }
             }
 
             IconButton {
-                accentColor: expanded.accentColor
+                tone: expanded.tone
                 iconName: "previous"
                 iconSize: 13
                 text: qsTr("Previous track")
@@ -144,14 +143,14 @@ ContentLayer {
                 onClicked: expanded.previousRequested()
             }
             IconButton {
-                accentColor: expanded.accentColor
+                tone: expanded.tone
                 iconName: expanded.playing ? "pause" : "play"
                 text: expanded.playing ? qsTr("Pause") : qsTr("Play")
                 enabled: expanded.canPlayPause
                 onClicked: expanded.playPauseRequested()
             }
             IconButton {
-                accentColor: expanded.accentColor
+                tone: expanded.tone
                 iconName: "next"
                 iconSize: 13
                 text: qsTr("Next track")

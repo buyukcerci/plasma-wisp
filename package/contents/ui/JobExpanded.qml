@@ -15,7 +15,6 @@ import "format.js" as Format
 ContentLayer {
     id: expanded
 
-    property color accentColor: "#3daee9"
     property var item: null
 
     ColumnLayout {
@@ -34,14 +33,14 @@ ContentLayer {
                 Layout.preferredWidth: 40
                 Layout.preferredHeight: 40
                 radius: 12
-                color: Qt.alpha(expanded.accentColor, 0.12)
+                color: Qt.alpha(expanded.tone.ink, expanded.tone.washIcon)
 
                 ActivityIcon {
                     anchors.centerIn: parent
                     width: 20
                     height: 20
                     item: expanded.item
-                    color: expanded.accentColor
+                    color: expanded.tone.ink
                 }
             }
 
@@ -52,7 +51,7 @@ ContentLayer {
                 Text {
                     Layout.fillWidth: true
                     text: expanded.item?.title ?? ""
-                    color: "#e9ecf3"
+                    color: expanded.tone.text
                     font.pixelSize: 14
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
@@ -63,7 +62,7 @@ ContentLayer {
                     Layout.fillWidth: true
                     visible: text.length > 0
                     text: expanded.item?.detail ?? ""
-                    color: "#9aa3b5"
+                    color: expanded.tone.textSecondary
                     font.pixelSize: 12
                     elide: Text.ElideMiddle
                     maximumLineCount: 1
@@ -74,7 +73,7 @@ ContentLayer {
             Text {
                 visible: (expanded.item?.percent ?? -1) >= 0
                 text: qsTr("%1%").arg(Math.round(expanded.item?.percent ?? 0))
-                color: "#e9ecf3"
+                color: expanded.tone.text
                 font.pixelSize: 15
                 font.weight: Font.DemiBold
                 font.features: { "tnum": 1 }
@@ -83,7 +82,7 @@ ContentLayer {
 
         ProgressBar {
             Layout.fillWidth: true
-            accentColor: expanded.accentColor
+            tone: expanded.tone
             percent: expanded.item?.percent ?? -1
             paused: expanded.item?.paused ?? false
         }
@@ -98,7 +97,7 @@ ContentLayer {
                 text: expanded.item?.paused
                     ? Format.joined([expanded.item?.owner, qsTr("Paused")])
                     : Format.joined([expanded.item?.owner, expanded.item?.progressText])
-                color: "#8a93a6"
+                color: expanded.tone.textMuted
                 font.pixelSize: 11
                 font.features: { "tnum": 1 }
                 elide: Text.ElideRight
@@ -108,7 +107,7 @@ ContentLayer {
 
             JobButtons {
                 item: expanded.item
-                accentColor: expanded.accentColor
+                tone: expanded.tone
             }
         }
     }

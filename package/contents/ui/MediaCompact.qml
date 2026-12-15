@@ -14,7 +14,6 @@ import QtQuick.Layouts
 ContentLayer {
     id: compact
 
-    property color accentColor: "#3daee9"
     property url artUrl
     property string title
     property bool playing: false
@@ -37,13 +36,13 @@ ContentLayer {
             Layout.preferredHeight: 26
             radius: 8
             source: compact.artUrl
-            accentColor: compact.accentColor
+            accentColor: compact.tone.accent
         }
 
         Text {
             Layout.fillWidth: true
             text: compact.title
-            color: "#e9ecf3"
+            color: compact.tone.text
             font.pixelSize: 13
             font.weight: Font.Medium
             elide: Text.ElideRight
@@ -53,7 +52,7 @@ ContentLayer {
 
         EqBars {
             visible: compact.jobText.length === 0
-            color: compact.accentColor
+            color: compact.tone.ink
             playing: compact.playing
         }
 
@@ -66,13 +65,13 @@ ContentLayer {
                 width: 13
                 height: 13
                 name: compact.jobIcon
-                color: compact.accentColor
+                color: compact.tone.ink
                 strokeWidth: 2.2
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: compact.jobText
-                color: "#c9cfdb"
+                color: compact.tone.textFigures
                 font.pixelSize: 12
                 font.features: { "tnum": 1 }
                 textFormat: Text.PlainText
@@ -80,7 +79,7 @@ ContentLayer {
         }
 
         IconButton {
-            accentColor: compact.accentColor
+            tone: compact.tone
             iconName: compact.playing ? "pause" : "play"
             text: compact.playing ? qsTr("Pause") : qsTr("Play")
             enabled: compact.canPlayPause

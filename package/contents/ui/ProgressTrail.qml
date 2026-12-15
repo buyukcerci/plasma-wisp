@@ -20,7 +20,8 @@ import QtQuick.Shapes
 Item {
     id: trail
 
-    property color color: "#3daee9"
+    // The wisp's colors (light or dark mode, and the accent).
+    property WispTone tone: WispTone {}
     // 0 to 1, or below 0 when unknown (only the track is drawn).
     property real progress: 0
     // The capsule's corner radius.
@@ -99,7 +100,7 @@ Item {
 
         ShapePath {
             fillColor: "transparent"
-            strokeColor: Qt.rgba(1, 1, 1, 0.07)
+            strokeColor: trail.tone.trailTrack
             strokeWidth: trail.lineWidth
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
@@ -120,7 +121,7 @@ Item {
         layer.effect: MultiEffect {
             autoPaddingEnabled: true
             shadowEnabled: true
-            shadowColor: trail.color
+            shadowColor: trail.tone.glow
             shadowBlur: 0.5
             shadowOpacity: Math.min(1, 0.9 * trail.glow)
             shadowHorizontalOffset: 0
@@ -134,7 +135,7 @@ Item {
 
             ShapePath {
                 fillColor: "transparent"
-                strokeColor: trail.color
+                strokeColor: trail.tone.ink
                 strokeWidth: trail.lineWidth
                 capStyle: ShapePath.RoundCap
                 joinStyle: ShapePath.RoundJoin
@@ -153,7 +154,7 @@ Item {
             width: 5
             height: 5
             radius: 2.5
-            color: "white"
+            color: trail.tone.spark
         }
     }
 }

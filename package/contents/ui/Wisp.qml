@@ -12,10 +12,10 @@ import QtQuick.Effects
  * The wisp itself (see docs/mockup).
  *
  * - Idle: a thin, softly glowing line of light that widens a little on hover.
- * - Music: the line grows into a capsule of dark glass lit by the line
- *   itself, which stays as a bright seam along the capsule's edge by the
- *   screen edge; it shows the title and play/pause. Hovering it expands the capsule with the cover, artist,
- *   progress and previous/next. Clicking the capsule asks to show the
+ * - Music: the line grows into a capsule of glass lit by the line itself,
+ *   which stays as a bright seam along the capsule's edge by the screen
+ *   edge; it shows the title and play/pause. Hovering it expands the
+ *   capsule with the cover, artist, progress and previous/next. Clicking the capsule asks to show the
  *   player (activated()).
  * - Jobs (file copies, downloads): the capsule shows the newest one, and a
  *   trail of light runs along its edge as far as the work has got. With
@@ -42,12 +42,24 @@ import QtQuick.Effects
  * or its left or right end) and on the side of the screen edge it hangs
  * from, so it grows away from that edge.
  *
+ * The glass, the text and the shades of the light follow the mode (dark, or
+ * light; see WispTone.qml).
+ *
  * Right-clicking it asks for the settings (configureRequested()).
  */
 Item {
     id: wisp
 
     property color accentColor: "#3daee9"
+    // Light or dark mode: dark glass and a tempered line for dark panels and
+    // wallpapers, frosted light glass and a deeper line for light ones.
+    property bool dark: true
+
+    // The colors of the current mode (see WispTone.qml).
+    readonly property WispTone tone: WispTone {
+        dark: wisp.dark
+        accent: wisp.accentColor
+    }
 
     // Where the wisp is placed: horizontally, Qt.AlignHCenter, Qt.AlignLeft
     // or Qt.AlignRight; growUp when it hangs from the bottom of the screen.
@@ -287,18 +299,18 @@ Item {
         radius: height / 2
         opacity: {
             if (wisp.capsuleShown) {
-                return Math.min(1, 0.42 * wisp.glow);
+                return Math.min(1, wisp.tone.capsuleHalo * wisp.glow);
             }
-            return wisp.lineShown ? Math.min(1, (wisp.hovered ? 0.7 : 0.45) * wisp.glow) : 0;
+            return wisp.lineShown ? Math.min(1, (wisp.hovered ? wisp.tone.haloHover : wisp.tone.halo) * wisp.glow) : 0;
         }
         visible: opacity > 0
 
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: Qt.alpha(wisp.accentColor, 0.3 * wisp.morph) }
-            GradientStop { position: 0.3; color: wisp.accentColor }
-            GradientStop { position: 0.7; color: wisp.accentColor }
-            GradientStop { position: 1.0; color: Qt.alpha(wisp.accentColor, 0.3 * wisp.morph) }
+            GradientStop { position: 0.0; color: Qt.alpha(wisp.tone.glow, 0.3 * wisp.morph) }
+            GradientStop { position: 0.3; color: wisp.tone.glow }
+            GradientStop { position: 0.7; color: wisp.tone.glow }
+            GradientStop { position: 1.0; color: Qt.alpha(wisp.tone.glow, 0.3 * wisp.morph) }
         }
 
         layer.enabled: true
@@ -314,7 +326,8 @@ Item {
         }
     }
 
-    // The capsule: dark glass lit from the seam. Its rim is brightest by the
+    // The capsule: glass lit from the seam (dark or frosted light glass, by
+    // the mode). Its rim is brightest by the
     // seam and fades toward the far side, the body holds a tint of the light
     // near the seam, and its glow spreads evenly round it, with no drop
     // shadow, so it floats like the line instead of sitting like a card.
@@ -327,22 +340,22 @@ Item {
         visible: opacity > 0
 
         gradient: Gradient {
-            GradientStop { position: wisp.lightSide; color: Qt.alpha(wisp.accentColor, 0.8) }
-            GradientStop { position: 0.5; color: Qt.alpha(wisp.accentColor, 0.22) }
-            GradientStop { position: 1 - wisp.lightSide; color: Qt.alpha(wisp.accentColor, 0.12) }
+            GradientStop { position: wisp.lightSide; color: wisp.tone.rimNear }
+            GradientStop { position: 0.5; color: wisp.tone.rimMiddle }
+            GradientStop { position: 1 - wisp.lightSide; color: wisp.tone.rimFar }
         }
 
         Rectangle {
             id: glassBody
 
-            readonly property color glass: Qt.rgba(11 / 255, 13 / 255, 19 / 255, 0.96)
+            readonly property color glass: wisp.tone.glass
 
             anchors.fill: parent
             anchors.margins: 1
             radius: Math.max(0, rim.radius - 1)
 
             gradient: Gradient {
-                GradientStop { position: wisp.lightSide; color: Qt.tint(glassBody.glass, Qt.alpha(wisp.accentColor, 0.2)) }
+                GradientStop { position: wisp.lightSide; color: Qt.tint(glassBody.glass, Qt.alpha(wisp.accentColor, wisp.tone.glassTint)) }
                 GradientStop { position: 0.6; color: glassBody.glass }
                 GradientStop { position: 1 - wisp.lightSide; color: glassBody.glass }
             }
@@ -352,9 +365,9 @@ Item {
         layer.effect: MultiEffect {
             autoPaddingEnabled: true
             shadowEnabled: true
-            shadowColor: wisp.accentColor
+            shadowColor: wisp.tone.glow
             shadowBlur: 1.0
-            shadowOpacity: Math.min(1, 0.5 * wisp.glow)
+            shadowOpacity: Math.min(1, wisp.tone.capsuleGlow * wisp.glow)
             shadowHorizontalOffset: 0
             shadowVerticalOffset: 0
             blurMax: 32
@@ -365,8 +378,8 @@ Item {
         }
     }
 
-    // The line of light: accent at the sides, white-hot in the middle, with a
-    // tight glow of its own. Idle, it is the whole wisp. When the wisp turns
+    // The line of light: accent at the sides, a hot pale core in the middle,
+    // with a tight glow of its own (its shades and brightness by the mode). Idle, it is the whole wisp. When the wisp turns
     // into a capsule it stays, narrowing and thinning into the bright seam on
     // the capsule's edge by the screen edge, so the capsule reads as the line
     // grown, and widens back into the line when the capsule goes.
@@ -387,26 +400,26 @@ Item {
                 // Dimmer while a job's trail runs along the same edge.
                 return wisp.jobsActive && !wisp.noticeShown ? 0.5 : 1;
             }
-            return wisp.lineShown ? (wisp.hovered ? 1 : 0.85) : 0;
+            return wisp.lineShown ? (wisp.hovered ? wisp.tone.lineHoverOpacity : wisp.tone.lineOpacity) : 0;
         }
         visible: opacity > 0
 
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: Qt.alpha(wisp.accentColor, 0) }
-            GradientStop { position: 0.28; color: wisp.accentColor }
-            GradientStop { position: 0.5; color: "white" }
-            GradientStop { position: 0.72; color: wisp.accentColor }
-            GradientStop { position: 1.0; color: Qt.alpha(wisp.accentColor, 0) }
+            GradientStop { position: 0.0; color: Qt.alpha(wisp.tone.lineEnd, 0) }
+            GradientStop { position: 0.28; color: wisp.tone.lineEnd }
+            GradientStop { position: 0.5; color: wisp.tone.lineCore }
+            GradientStop { position: 0.72; color: wisp.tone.lineEnd }
+            GradientStop { position: 1.0; color: Qt.alpha(wisp.tone.lineEnd, 0) }
         }
 
         layer.enabled: wisp.glow > 0
         layer.effect: MultiEffect {
             autoPaddingEnabled: true
             shadowEnabled: true
-            shadowColor: wisp.accentColor
+            shadowColor: wisp.tone.glow
             shadowBlur: 0.6
-            shadowOpacity: Math.min(1, wisp.glow)
+            shadowOpacity: Math.min(1, wisp.tone.lineGlow * wisp.glow)
             shadowHorizontalOffset: 0
             shadowVerticalOffset: 0
             blurMax: 16
@@ -428,7 +441,7 @@ Item {
         radius: shape.radius + 5
         color: "transparent"
         border.width: 1
-        border.color: Qt.alpha(wisp.accentColor, 0.6)
+        border.color: Qt.alpha(wisp.tone.glow, 0.6)
         opacity: 0
         visible: opacity > 0
 
@@ -436,7 +449,7 @@ Item {
         layer.effect: MultiEffect {
             autoPaddingEnabled: true
             shadowEnabled: true
-            shadowColor: wisp.accentColor
+            shadowColor: wisp.tone.glow
             shadowBlur: 1.0
             shadowOpacity: Math.min(1, 0.9 * wisp.glow)
             shadowHorizontalOffset: 0
@@ -449,7 +462,7 @@ Item {
     ProgressTrail {
         anchors.fill: shape
         radius: shape.radius
-        color: wisp.accentColor
+        tone: wisp.tone
         progress: wisp.progress
         paused: wisp.allPaused
         glow: wisp.glow
@@ -491,7 +504,7 @@ Item {
         MediaCompact {
             anchors.fill: parent
             shown: !wisp.noticeShown && !wisp.expanded && (wisp.collapsedMode === "media" || wisp.collapsedMode === "both")
-            accentColor: wisp.accentColor
+            tone: wisp.tone
             artUrl: wisp.mediaArtUrl
             title: wisp.mediaTitle
             playing: wisp.mediaPlaying
@@ -504,7 +517,7 @@ Item {
         JobCompact {
             anchors.fill: parent
             shown: !wisp.noticeShown && !wisp.expanded && wisp.collapsedMode === "job"
-            accentColor: wisp.accentColor
+            tone: wisp.tone
             item: wisp.job
             others: wisp.activities.length - 1
         }
@@ -512,7 +525,7 @@ Item {
         JobExpanded {
             anchors.fill: parent
             shown: wisp.expanded && wisp.expandedMode === "job"
-            accentColor: wisp.accentColor
+            tone: wisp.tone
             item: wisp.job
         }
 
@@ -521,7 +534,7 @@ Item {
 
             anchors.fill: parent
             shown: wisp.expanded && wisp.expandedMode === "list"
-            accentColor: wisp.accentColor
+            tone: wisp.tone
             items: wisp.activities
             mediaShown: wisp.mediaActive
             mediaArtUrl: wisp.mediaArtUrl
@@ -537,7 +550,7 @@ Item {
         MediaExpanded {
             anchors.fill: parent
             shown: wisp.expanded && wisp.expandedMode === "media"
-            accentColor: wisp.accentColor
+            tone: wisp.tone
             artUrl: wisp.mediaArtUrl
             title: wisp.mediaTitle
             artist: wisp.mediaArtist
@@ -556,7 +569,7 @@ Item {
         NotificationCompact {
             anchors.fill: parent
             shown: wisp.noticeShown
-            accentColor: wisp.accentColor
+            tone: wisp.tone
             notice: wisp.notice
         }
     }
@@ -572,11 +585,13 @@ Item {
 
             width: Math.max(24, parent.width * 0.4)
             height: parent.height
+            readonly property color light: wisp.capsuleShown ? wisp.tone.shimmerGlass : wisp.tone.shimmerLine
+
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0) }
-                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, wisp.capsuleShown ? 0.16 : 0.9) }
-                GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
+                GradientStop { position: 0.0; color: Qt.alpha(shimmer.light, 0) }
+                GradientStop { position: 0.5; color: shimmer.light }
+                GradientStop { position: 1.0; color: Qt.alpha(shimmer.light, 0) }
             }
         }
     }

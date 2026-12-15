@@ -16,7 +16,6 @@ import org.kde.kirigami as Kirigami
 ContentLayer {
     id: compact
 
-    property color accentColor: "#3daee9"
     // What NotificationPulse.arrived() gives: appName, iconName, summary,
     // body.
     property var notice: null
@@ -36,7 +35,7 @@ ContentLayer {
             Layout.preferredWidth: 34
             Layout.preferredHeight: 34
             radius: 11
-            color: Qt.alpha(compact.accentColor, 0.12)
+            color: Qt.alpha(compact.tone.ink, compact.tone.washIcon)
 
             Kirigami.Icon {
                 id: appIcon
@@ -53,7 +52,7 @@ ContentLayer {
                 height: 18
                 visible: !appIcon.visible
                 name: "bell"
-                color: compact.accentColor
+                color: compact.tone.ink
                 strokeWidth: 2
             }
         }
@@ -70,7 +69,7 @@ ContentLayer {
                 Text {
                     Layout.fillWidth: true
                     text: compact.title
-                    color: "#e9ecf3"
+                    color: compact.tone.text
                     font.pixelSize: 13
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
@@ -82,7 +81,7 @@ ContentLayer {
                     Layout.maximumWidth: 110
                     visible: compact.appName.length > 0
                     text: compact.appName
-                    color: "#9aa3b5"
+                    color: compact.tone.textSecondary
                     font.pixelSize: 11
                     elide: Text.ElideRight
                     maximumLineCount: 1
@@ -94,7 +93,7 @@ ContentLayer {
                 Layout.fillWidth: true
                 visible: compact.body.length > 0
                 text: compact.body
-                color: "#b4bccb"
+                color: compact.tone.textBody
                 font.pixelSize: 12
                 elide: Text.ElideRight
                 maximumLineCount: 1

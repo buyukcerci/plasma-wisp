@@ -14,6 +14,8 @@ Item {
     id: layer
 
     property bool shown: false
+    // The wisp's colors (light or dark mode, and the accent).
+    property WispTone tone: WispTone {}
 
     opacity: 0
     visible: opacity > 0

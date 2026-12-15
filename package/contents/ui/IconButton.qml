@@ -7,7 +7,8 @@ import QtQuick
 
 /*
  * A round button with an icon, 30 px by default, as in docs/mockup. Under
- * the pointer it lights up in the accent color, with a thin bright rim.
+ * the pointer it lights up in the accent color, with a thin bright rim; its
+ * other colors follow the wisp's mode (tone).
  */
 Item {
     id: button
@@ -16,7 +17,7 @@ Item {
     property real iconSize: 14
     property string text
     property real size: 30
-    property color accentColor: "white"
+    property WispTone tone: WispTone {}
 
     signal clicked()
 
@@ -31,11 +32,11 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: width / 2
-        color: mouseArea.pressed ? Qt.alpha(button.accentColor, 0.42)
-            : mouseArea.containsMouse ? Qt.alpha(button.accentColor, 0.26)
-            : Qt.rgba(1, 1, 1, 0.08)
+        color: mouseArea.pressed ? Qt.alpha(button.tone.ink, button.tone.dark ? 0.42 : 0.3)
+            : mouseArea.containsMouse ? Qt.alpha(button.tone.ink, button.tone.dark ? 0.26 : 0.18)
+            : button.tone.fill
         border.width: 1
-        border.color: mouseArea.containsMouse ? Qt.alpha(button.accentColor, 0.6) : Qt.rgba(1, 1, 1, 0.05)
+        border.color: mouseArea.containsMouse ? Qt.alpha(button.tone.ink, 0.6) : button.tone.hairline
 
         Behavior on color {
             ColorAnimation { duration: 150 }
@@ -50,6 +51,7 @@ Item {
         anchors.centerIn: parent
         width: button.iconSize
         height: button.iconSize
+        color: button.tone.text
     }
 
     MouseArea {

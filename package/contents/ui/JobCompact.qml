@@ -15,7 +15,6 @@ import "format.js" as Format
 ContentLayer {
     id: compact
 
-    property color accentColor: "#3daee9"
     // The newest ActivityItem, and how many others there are.
     property var item: null
     property int others: 0
@@ -30,13 +29,13 @@ ContentLayer {
             Layout.preferredWidth: 16
             Layout.preferredHeight: 16
             item: compact.item
-            color: compact.accentColor
+            color: compact.tone.ink
         }
 
         Text {
             Layout.fillWidth: true
             text: Format.joined([compact.item?.title, compact.item?.detail || compact.item?.owner])
-            color: "#e9ecf3"
+            color: compact.tone.text
             font.pixelSize: 13
             elide: Text.ElideRight
             maximumLineCount: 1
@@ -46,7 +45,7 @@ ContentLayer {
         Text {
             visible: compact.others > 0
             text: "+" + compact.others
-            color: "#9aa3b5"
+            color: compact.tone.textSecondary
             font.pixelSize: 12
             font.features: { "tnum": 1 }
         }
@@ -54,7 +53,7 @@ ContentLayer {
         Text {
             visible: (compact.item?.percent ?? -1) >= 0
             text: qsTr("%1%").arg(Math.round(compact.item?.percent ?? 0))
-            color: "#c9cfdb"
+            color: compact.tone.textFigures
             font.pixelSize: 13
             font.features: { "tnum": 1 }
         }

@@ -25,7 +25,6 @@ ContentLayer {
     readonly property int moreHeight: 18
     property int maxRows: 3
 
-    property color accentColor: "#3daee9"
 
     property bool mediaShown: false
     property url mediaArtUrl
@@ -62,7 +61,7 @@ ContentLayer {
         Rectangle {
             anchors.fill: parent
             radius: 18
-            color: Qt.alpha(list.accentColor, mouseArea.containsMouse ? 0.1 : 0)
+            color: Qt.alpha(list.tone.ink, mouseArea.containsMouse ? list.tone.washHover : 0)
 
             Behavior on color {
                 ColorAnimation { duration: 150 }
@@ -98,7 +97,7 @@ ContentLayer {
                     Layout.preferredHeight: 44
                     radius: 11
                     source: list.mediaArtUrl
-                    accentColor: list.accentColor
+                    accentColor: list.tone.accent
                 }
 
                 ColumnLayout {
@@ -108,7 +107,7 @@ ContentLayer {
                     Text {
                         Layout.fillWidth: true
                         text: list.mediaTitle
-                        color: "#e9ecf3"
+                        color: list.tone.text
                         font.pixelSize: 14
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
@@ -119,7 +118,7 @@ ContentLayer {
                         Layout.fillWidth: true
                         visible: text.length > 0
                         text: Format.joined([list.mediaArtist, list.mediaPlayerName])
-                        color: "#9aa3b5"
+                        color: list.tone.textSecondary
                         font.pixelSize: 12
                         elide: Text.ElideRight
                         maximumLineCount: 1
@@ -128,12 +127,12 @@ ContentLayer {
                 }
 
                 EqBars {
-                    color: list.accentColor
+                    color: list.tone.ink
                     playing: list.mediaPlaying
                 }
 
                 IconButton {
-                    accentColor: list.accentColor
+                    tone: list.tone
                     iconName: list.mediaPlaying ? "pause" : "play"
                     text: list.mediaPlaying ? qsTr("Pause") : qsTr("Play")
                     enabled: list.mediaCanPlayPause
@@ -169,12 +168,12 @@ ContentLayer {
                             Layout.preferredWidth: 16
                             Layout.preferredHeight: 16
                             item: jobRow.modelData
-                            color: list.accentColor
+                            color: list.tone.ink
                         }
                         Text {
                             Layout.fillWidth: true
                             text: Format.joined([jobRow.modelData.title, jobRow.modelData.detail])
-                            color: "#e9ecf3"
+                            color: list.tone.text
                             font.pixelSize: 13
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
@@ -184,20 +183,20 @@ ContentLayer {
                         Text {
                             visible: jobRow.modelData.percent >= 0
                             text: qsTr("%1%").arg(Math.round(jobRow.modelData.percent))
-                            color: "#c9cfdb"
+                            color: list.tone.textFigures
                             font.pixelSize: 12
                             font.features: { "tnum": 1 }
                         }
                         JobButtons {
                             item: jobRow.modelData
-                            accentColor: list.accentColor
+                            tone: list.tone
                             size: 22
                         }
                     }
 
                     ProgressBar {
                         Layout.fillWidth: true
-                        accentColor: list.accentColor
+                        tone: list.tone
                         percent: jobRow.modelData.percent
                         paused: jobRow.modelData.paused
                     }
@@ -207,7 +206,7 @@ ContentLayer {
                         text: jobRow.modelData.paused
                             ? Format.joined([jobRow.modelData.owner, qsTr("Paused")])
                             : Format.joined([jobRow.modelData.owner, jobRow.modelData.progressText])
-                        color: "#8a93a6"
+                        color: list.tone.textMuted
                         font.pixelSize: 11
                         font.features: { "tnum": 1 }
                         elide: Text.ElideRight
@@ -224,7 +223,7 @@ ContentLayer {
             visible: list.more > 0
             text: qsTr("and %1 more").arg(list.more)
             horizontalAlignment: Text.AlignHCenter
-            color: "#8a93a6"
+            color: list.tone.textMuted
             font.pixelSize: 11
         }
 
