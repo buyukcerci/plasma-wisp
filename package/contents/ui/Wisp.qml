@@ -9,34 +9,100 @@ import QtQuick
 import QtQuick.Effects
 
 /*
- * The wisp itself. For now only its idle state: a thin, softly glowing line
- * of light that widens a little on hover (see docs/mockup).
+ * The wisp itself (see docs/mockup).
  *
- * At rest nothing animates. Both glows are static effects, so an idle wisp
- * costs no GPU time; the only animations run while the pointer enters or
- * leaves, and stop when they finish.
+ * - Idle: a thin, softly glowing line of light that widens a little on hover.
+ * - Music: the line curls into a glowing capsule with the title and
+ *   play/pause. Hovering it expands the capsule with the cover, artist,
+ *   progress and previous/next. Clicking the capsule asks to show the
+ *   player (activated()).
+ *
+ * At rest nothing animates. The glows are static effects that only render
+ * again while the shape changes; the only thing that moves for long is the
+ * small bar meter while music plays.
+ *
+ * The wisp's size is the size it is heading for, not the animated one, so the
+ * window and its input region follow the target shape right away.
  */
 Item {
     id: wisp
 
     property color accentColor: "#3daee9"
 
-    readonly property bool hovered: hoverHandler.hovered
+    // What is playing, filled in from MPRIS by WispController.
+    property bool mediaActive: false
+    property bool mediaPlaying: false
+    property string mediaTitle
+    property string mediaArtist
+    property string mediaPlayerName
+    property url mediaArtUrl
+    property real mediaLength: 0 // microseconds
+    property real mediaPosition: 0 // microseconds
+    property bool mediaCanPlayPause: false
+    property bool mediaCanPrevious: false
+    property bool mediaCanNext: false
 
-    // The area that takes pointer input, in the parent's coordinates. Taller
-    // than the 4 px line so it is easy to hit.
+    signal playPauseRequested()
+    signal previousRequested()
+    signal nextRequested()
+    // The capsule body was clicked.
+    signal activated()
+
+    readonly property bool hovered: hoverHandler.hovered
+    readonly property bool expanded: hovered && mediaActive
+
+    // The loaded cover art, for picking an accent color from it, and its
+    // Image.status.
+    readonly property Item coverItem: coverProbe
+    readonly property int coverStatus: coverProbe.status
+
+    // The area that takes pointer input, in the parent's coordinates. A little
+    // larger than the shape, so the thin line is easy to hit.
     readonly property rect hitRect: Qt.rect(x - 8, 0, width + 16, y + height + 10)
 
-    width: line.width
-    height: line.height
+    width: !mediaActive ? (hovered ? 220 : 160) : (expanded ? 400 : 300)
+    height: !mediaActive ? 4 : (expanded ? 124 : 40)
 
-    // A wide, soft halo behind the line.
+    // The animated outline everything else follows: the line, the capsule
+    // and the expanded capsule are all this one shape.
+    Item {
+        id: shape
+
+        readonly property real radius: Math.min(height / 2, 26)
+
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: wisp.width
+        height: wisp.height
+
+        Behavior on width {
+            NumberAnimation {
+                duration: 550
+                // A slight overshoot, as in the mockup.
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0.22, 1.25, 0.36, 1, 1, 1]
+            }
+        }
+        Behavior on height {
+            SequentialAnimation {
+                PauseAnimation { duration: 60 }
+                NumberAnimation {
+                    duration: 420
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0.22, 1.15, 0.36, 1, 1, 1]
+                }
+            }
+        }
+    }
+
+    // A wide, soft halo behind the idle line.
     Rectangle {
-        anchors.centerIn: line
-        width: line.width
-        height: 12
+        anchors.centerIn: shape
+        width: shape.width
+        height: shape.height + 8
         radius: height / 2
-        opacity: wisp.hovered ? 0.7 : 0.45
+        opacity: wisp.mediaActive ? 0 : wisp.hovered ? 0.7 : 0.45
+        visible: opacity > 0
 
         gradient: Gradient {
             orientation: Gradient.Horizontal
@@ -60,15 +126,13 @@ Item {
     }
 
     // The line of light: accent at the sides, white-hot in the middle, with a
-    // tight glow of its own.
+    // tight glow of its own. It stretches with the shape as it fades into the
+    // capsule.
     Rectangle {
-        id: line
-
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: wisp.hovered ? 220 : 160
-        height: 4
-        radius: height / 2
-        opacity: wisp.hovered ? 1 : 0.85
+        anchors.fill: shape
+        radius: shape.radius
+        opacity: wisp.mediaActive ? 0 : wisp.hovered ? 1 : 0.85
+        visible: opacity > 0
 
         gradient: Gradient {
             orientation: Gradient.Horizontal
@@ -91,20 +155,96 @@ Item {
             blurMax: 16
         }
 
-        Behavior on width {
-            NumberAnimation {
-                duration: 550
-                // A slight overshoot, as in the mockup.
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.22, 1.25, 0.36, 1, 1, 1]
-            }
-        }
         Behavior on opacity {
             NumberAnimation { duration: 300 }
         }
     }
 
-    // Hover is tracked on the whole input area, not just the thin line.
+    // The capsule: a dark body with a thin rim and a soft glow, both in the
+    // accent color.
+    Rectangle {
+        anchors.fill: shape
+        radius: shape.radius
+        color: Qt.rgba(11 / 255, 13 / 255, 19 / 255, 0.95)
+        border.width: 1
+        border.color: Qt.alpha(wisp.accentColor, 0.35)
+        opacity: wisp.mediaActive ? 1 : 0
+        visible: opacity > 0
+
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            autoPaddingEnabled: true
+            shadowEnabled: true
+            shadowColor: wisp.accentColor
+            shadowBlur: 1.0
+            shadowOpacity: 0.55
+            shadowHorizontalOffset: 0
+            shadowVerticalOffset: 6
+            blurMax: 32
+        }
+
+        Behavior on opacity {
+            NumberAnimation { duration: 350 }
+        }
+    }
+
+    // A click on the capsule body (outside its buttons).
+    MouseArea {
+        anchors.fill: shape
+        enabled: wisp.mediaActive
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: wisp.activated()
+    }
+
+    Item {
+        anchors.fill: shape
+        clip: true
+
+        MediaCompact {
+            anchors.fill: parent
+            shown: wisp.mediaActive && !wisp.expanded
+            accentColor: wisp.accentColor
+            artUrl: wisp.mediaArtUrl
+            title: wisp.mediaTitle
+            playing: wisp.mediaPlaying
+            canPlayPause: wisp.mediaCanPlayPause
+            onPlayPauseRequested: wisp.playPauseRequested()
+        }
+
+        MediaExpanded {
+            anchors.fill: parent
+            shown: wisp.expanded
+            accentColor: wisp.accentColor
+            artUrl: wisp.mediaArtUrl
+            title: wisp.mediaTitle
+            artist: wisp.mediaArtist
+            playerName: wisp.mediaPlayerName
+            playing: wisp.mediaPlaying
+            length: wisp.mediaLength
+            position: wisp.mediaPosition
+            canPlayPause: wisp.mediaCanPlayPause
+            canPrevious: wisp.mediaCanPrevious
+            canNext: wisp.mediaCanNext
+            onPlayPauseRequested: wisp.playPauseRequested()
+            onPreviousRequested: wisp.previousRequested()
+            onNextRequested: wisp.nextRequested()
+        }
+    }
+
+    // The cover, loaded once more off screen, for picking the accent color.
+    Image {
+        id: coverProbe
+        width: 64
+        height: 64
+        source: wisp.mediaArtUrl
+        sourceSize: Qt.size(128, 128)
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        visible: false
+    }
+
+    // Hover is tracked on the whole input area, not just the shape. It sits
+    // on top but takes no clicks, so they reach the capsule and its buttons.
     Item {
         x: wisp.hitRect.x - wisp.x
         y: wisp.hitRect.y - wisp.y

@@ -51,7 +51,7 @@ PlasmoidItem {
         }
     }
 
-    WispWindow {
-        accentColor: Kirigami.Theme.highlightColor
+    WispController {
+        systemAccent: Kirigami.Theme.highlightColor
     }
 }

@@ -15,16 +15,17 @@ import io.github.buyukcerci.plasmawisp.private as Private
  *
  * It is a layer-shell surface: it stays above normal windows, never takes
  * keyboard focus and does not push other windows down. The surface is a fixed
- * size with room for the wisp to grow later; only the wisp's own area takes
- * pointer input (see InputRegion), so clicks everywhere else reach the
- * windows below.
+ * size with room for the fully expanded wisp; only the wisp's own area takes
+ * pointer input (see InputRegion), and that area grows and shrinks with the
+ * wisp, so clicks everywhere else reach the windows below.
  */
 Window {
     id: root
 
-    property color accentColor: "#3daee9"
+    // The wisp inside, to set what it shows and connect to its signals.
+    readonly property alias wisp: wisp
 
-    // Room for the expanded wisp (see docs/mockup): about 420 x 172 plus glow.
+    // Room for the expanded wisp (see docs/mockup): 400 x 124 plus its glow.
     width: 480
     height: 200
     color: "transparent"
@@ -51,7 +52,6 @@ Window {
         id: wisp
         anchors.horizontalCenter: parent.horizontalCenter
         y: 10
-        accentColor: root.accentColor
     }
 
     Private.InputRegion {
