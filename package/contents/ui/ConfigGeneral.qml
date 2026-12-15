@@ -33,6 +33,8 @@ KCM.SimpleKCM {
     property alias cfg_showJobs: showJobsBox.checked
     property alias cfg_showDownloads: showDownloadsBox.checked
     property alias cfg_notificationGlow: notificationGlowBox.checked
+    property alias cfg_notificationSummary: notificationSummaryBox.checked
+    property alias cfg_notificationSeconds: notificationSecondsBox.value
     property int cfg_pauseHideDelay
 
     Kirigami.FormLayout {
@@ -198,6 +200,25 @@ KCM.SimpleKCM {
         QQC2.CheckBox {
             id: notificationGlowBox
             text: qsTr("A glow when a notification pops up")
+        }
+
+        QQC2.CheckBox {
+            id: notificationSummaryBox
+            text: qsTr("A short summary of the notification")
+        }
+
+        RowLayout {
+            Kirigami.FormData.label: qsTr("Summary stays for:")
+            enabled: notificationSummaryBox.checked
+            QQC2.SpinBox {
+                id: notificationSecondsBox
+                from: 1
+                to: 30
+                editable: true
+            }
+            QQC2.Label {
+                text: qsTr("seconds")
+            }
         }
 
         QQC2.ComboBox {

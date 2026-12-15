@@ -69,6 +69,8 @@ PlasmoidItem {
         showJobs: Plasmoid.configuration.showJobs
         showDownloads: Plasmoid.configuration.showDownloads
         notificationGlow: Plasmoid.configuration.notificationGlow
+        notificationSummary: Plasmoid.configuration.notificationSummary
+        notificationSeconds: Plasmoid.configuration.notificationSeconds
         pauseHideDelay: Plasmoid.configuration.pauseHideDelay
 
         // Right-clicking the wisp opens the settings, since the widget

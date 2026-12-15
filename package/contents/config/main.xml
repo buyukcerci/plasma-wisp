@@ -85,6 +85,16 @@
       <label>Glow when a notification pops up</label>
       <default>true</default>
     </entry>
+    <entry name="notificationSummary" type="Bool">
+      <label>Show a short summary of a notification in the capsule</label>
+      <default>true</default>
+    </entry>
+    <entry name="notificationSeconds" type="Int">
+      <label>Seconds the notification summary stays</label>
+      <default>5</default>
+      <min>1</min>
+      <max>30</max>
+    </entry>
     <entry name="pauseHideDelay" type="Int">
       <label>Seconds before paused media goes back to the line (0: never)</label>
       <default>120</default>
