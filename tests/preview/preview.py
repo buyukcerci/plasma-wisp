@@ -43,6 +43,7 @@ class FakePlayer(QObject):
     uses. Method calls are recorded in log."""
 
     changed = Signal()
+    trackChanged = Signal()
 
     def __init__(self):
         super().__init__()
@@ -58,11 +59,13 @@ class FakePlayer(QObject):
     def set(self, **values):
         self.values.update(values)
         self.changed.emit()
+        if "track" in values:
+            self.trackChanged.emit()
 
     def _prop(name, kind, notify=changed):
         return Property(kind, lambda self: self.values[name], notify=notify)
 
-    track = _prop("track", str)
+    track = _prop("track", str, trackChanged)
     artist = _prop("artist", str)
     artUrl = _prop("artUrl", str)
     identity = _prop("identity", str)
@@ -250,6 +253,50 @@ def main():
     # A click on the capsule body raises the player's window (pid match).
     click(x0 + 40, y0 + 30)
     check(tasks_test.property("activated") == 1, "click activates the Elisa window")
+
+    # A browser with two windows: the one whose title shows the track wins
+    # over the one used last.
+    def raise_with(windows, **player_values):
+        player.set(**player_values)
+        tasks_test.setProperty("windows", windows)
+        wait(450)
+        tasks_test.setProperty("activated", -1)
+        click(x0 + 40, y0 + 30)
+        return tasks_test.property("activated")
+
+    brave = dict(identity="Brave", desktopEntry="", instancePid=500, kdePid=0)
+    other = {"appId": "brave-origin", "title": "Inbox - Brave", "pid": 500, "lastActivated": 2000}
+    playing = {"appId": "brave-origin", "title": "Midnight Drive - Lumen Coast - Brave", "pid": 500,
+               "lastActivated": 1000}
+    check(raise_with([other, playing], **brave) == 1, "two browser windows: the one showing the track")
+    # The playing tab is no longer the active one: the window last seen
+    # showing it is still picked.
+    moved = dict(playing, title="Recipes - Brave")
+    check(raise_with([other, moved]) == 1, "track tab in the background: remembered window")
+    # Words of the track in another order still count.
+    reordered = dict(other, title="Lumen Coast: Drive at Midnight - Brave", lastActivated=0)
+    check(raise_with([reordered, dict(other, title="News - Brave")]) == 0, "partial title match")
+    # The player's D-Bus process is a child of the browser.
+    preview_process = engine.singletonInstance("io.github.buyukcerci.plasmawisp.private", "ProcessInfo")
+    preview_process.setProperty("parents", {"901": 500})
+    check(raise_with([{"appId": "firefox", "pid": 100, "lastActivated": 5000},
+                      {"appId": "brave-origin", "pid": 500, "lastActivated": 0}],
+                     identity="Brave", instancePid=901) == 1, "window of the player's parent process")
+    # No pid to go by: the app name.
+    check(raise_with([{"appId": "firefox", "pid": 100, "lastActivated": 5000},
+                      {"appId": "brave-origin", "appName": "Brave Origin", "pid": 600, "lastActivated": 0}],
+                     instancePid=902) == 1, "window found by app name")
+    # Nothing matches: the player is asked to raise itself.
+    player.log.clear()
+    check(raise_with([{"appId": "firefox", "pid": 100, "lastActivated": 5000}],
+                     identity="Elisa", desktopEntry="org.kde.elisa", instancePid=4242) == -1
+          and player.log == ["Raise"], "no window: MPRIS Raise")
+    warnings[:] = [w for w in warnings if "plasma-wisp:" not in w]
+    player.set(identity="Elisa", desktopEntry="org.kde.elisa", instancePid=4242, kdePid=0)
+    tasks_test.setProperty("windows", [
+        {"appId": "firefox", "pid": 100, "lastActivated": 0},
+        {"appId": "org.kde.elisa", "pid": 4242, "lastActivated": 0},
+    ])
     wait(400)
     shot("5-expanded-paused")
 

@@ -1,2 +1,3 @@
 module io.github.buyukcerci.plasmawisp.private
 InputRegion 1.0 InputRegion.qml
+singleton ProcessInfo 1.0 ProcessInfo.qml

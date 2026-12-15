@@ -46,8 +46,10 @@ windows below.
   capsule with the cover, the title, a small bar meter and play/pause.
   Hovering expands it with the artist, the player, the track's progress and
   previous/next. Clicking the capsule brings the player's window to the
-  front. The accent color comes from the cover art. When the music stops,
-  the capsule turns back into the line.
+  front; when the player has several windows, as a browser can, it is the
+  one whose title shows the track, or else the last one seen showing it.
+  The accent color comes from the cover art. When the music stops, the
+  capsule turns back into the line.
 
 The player shown is the one Plasma's Media Player widget picks when set to
 choose automatically: the one playing, or else the one that played last.

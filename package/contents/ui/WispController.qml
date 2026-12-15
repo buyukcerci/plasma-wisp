@@ -62,7 +62,9 @@ QtObject {
         }
     }
 
-    property PlayerWindows playerWindows: PlayerWindows {}
+    property PlayerWindows playerWindows: PlayerWindows {
+        player: controller.media.player
+    }
 
     property Kirigami.ImageColors artColors: Kirigami.ImageColors {
         source: controller.window.wisp.coverItem
@@ -97,7 +99,7 @@ QtObject {
             controller.media.next();
         }
         function onActivated(): void {
-            controller.playerWindows.raise(controller.media.player);
+            controller.playerWindows.raise();
         }
         function onCoverStatusChanged(): void {
             if (controller.window.wisp.coverStatus === Image.Ready) {

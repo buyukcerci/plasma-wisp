@@ -7,16 +7,31 @@ import QtQuick
 
 import org.kde.taskmanager as TaskManager
 
+import io.github.buyukcerci.plasmawisp.private as Private
+
 /*
  * Brings a media player's window to the front.
  *
- * On Wayland an app's own MPRIS Raise is often refused by the compositor's
- * focus stealing prevention, so the window is found in Plasma's task model
- * (as the task manager does) and activated from there. MPRIS Raise is the
- * fallback when no window matches.
+ * On Wayland an app's own MPRIS Raise is usually refused by the compositor's
+ * focus stealing prevention (browsers don't even try), so the window is
+ * found in Plasma's task model and activated from there, as the task manager
+ * does. MPRIS Raise is the fallback when no window matches.
+ *
+ * Finding the window takes two steps:
+ *  1. Which windows belong to the player: the same process (or one of its
+ *     parents, for plasma-browser-integration), else the same desktop file,
+ *     else the same app name.
+ *  2. Which of those plays the media, when there are several (two browser
+ *     windows, say): the one whose title shows the track, since a browser
+ *     titles its window after the active tab. The playing tab may not be the
+ *     active one, so the last window seen showing the track comes next. The
+ *     window used most recently is the last resort.
  */
 QtObject {
     id: windows
+
+    // The player whose window to raise (a PlayerContainer, or null).
+    property var player: null
 
     property TaskManager.TasksModel tasks: TaskManager.TasksModel {
         groupMode: TaskManager.TasksModel.GroupDisabled
@@ -25,56 +40,175 @@ QtObject {
         filterByActivity: false
     }
 
-    // The best matching window of player, or an invalid index.
-    function windowFor(player: var): var {
-        const pids = [player.instancePid, player.kdePid].filter(pid => pid > 0);
-        const entry = String(player.desktopEntry || "").toLowerCase();
+    // The window last seen showing the player's track, by its window ids.
+    property string rememberedWindow: ""
 
+    // Words too common to tell two apps apart.
+    readonly property var commonWords: ["org", "com", "net", "github", "kde", "gnome", "desktop",
+        "browser", "player", "media", "app", "stable", "beta", "dev", "nightly", "bin"]
+
+    function normalized(text: var): string {
+        return String(text || "").toLowerCase().replace(/^applications:/, "")
+            .replace(/\.desktop$/, "").replace(/\s+/g, " ").trim();
+    }
+
+    function words(text: var): var {
+        return normalized(text).split(/[\s\-_.,:;|·•—–()\[\]{}!?'"\/\\#@&+*=<>~]+/)
+            .filter(word => word.length >= 3 && !windows.commonWords.includes(word));
+    }
+
+    function roleData(index: var, role: int): var {
+        return windows.tasks.data(index, role);
+    }
+
+    function windowKey(index: var): string {
+        return JSON.stringify(roleData(index, TaskManager.AbstractTasksModel.WinIdList) || []);
+    }
+
+    /*
+     * How surely the window at index belongs to player:
+     * 5 same process, 4 a parent process of the player's,
+     * 3 same desktop file, 2 same app name, 0 not at all.
+     */
+    function ownership(player: var, index: var): int {
+        const pid = roleData(index, TaskManager.AbstractTasksModel.AppPid) || 0;
+        const playerPids = [player.instancePid, player.kdePid].filter(p => p > 0);
+        if (pid > 0 && playerPids.includes(pid)) {
+            return 5;
+        }
+        if (pid > 1) {
+            for (const start of playerPids) {
+                let p = start;
+                for (let depth = 0; depth < 4 && p > 1; ++depth) {
+                    p = Private.ProcessInfo.parentPid(p);
+                    if (p === pid) {
+                        return 4;
+                    }
+                }
+            }
+        }
+
+        const appId = normalized(roleData(index, TaskManager.AbstractTasksModel.AppId));
+        const entry = normalized(player.desktopEntry);
+        if (appId.length > 0 && entry.length > 0
+                && (appId === entry || appId.endsWith("." + entry) || entry.endsWith("." + appId))) {
+            return 3;
+        }
+
+        const appWords = words(appId).concat(words(roleData(index, TaskManager.AbstractTasksModel.AppName)));
+        const playerWords = words(player.identity).concat(words(entry));
+        if (playerWords.some(word => appWords.includes(word))) {
+            return 2;
+        }
+        return 0;
+    }
+
+    /*
+     * How well the window's title shows the player's track, from 0 to 1:
+     * 1 when it holds the whole track title, else the share of the track
+     * title's words in it, a little more when it also names the artist.
+     */
+    function titleMatch(player: var, index: var): real {
+        const title = normalized(roleData(index, Qt.DisplayRole));
+        const track = normalized(player.track);
+        if (title.length === 0 || track.length < 3) {
+            return 0;
+        }
+        if (title.includes(track)) {
+            return 1;
+        }
+        const trackWords = words(track);
+        if (trackWords.length === 0) {
+            return 0;
+        }
+        const titleWords = words(title);
+        let score = trackWords.filter(word => titleWords.includes(word)).length / trackWords.length;
+        const artist = normalized(player.artist);
+        if (artist.length >= 3 && title.includes(artist)) {
+            score += 0.25;
+        }
+        return Math.min(score, 1);
+    }
+
+    // The player's best window as { index, owner, title, remembered, time },
+    // or null. Each is compared by those fields in that order.
+    function bestWindow(player: var): var {
+        const keys = ["owner", "title", "remembered", "time"];
         let best = null;
-        let bestScore = 0;
-        let bestTime = -1;
         for (let row = 0; row < windows.tasks.rowCount(); ++row) {
             const index = windows.tasks.index(row, 0);
-            if (!windows.tasks.data(index, TaskManager.AbstractTasksModel.IsWindow)) {
+            if (!roleData(index, TaskManager.AbstractTasksModel.IsWindow)) {
                 continue;
             }
-
-            // A window of the very process is the best match; one of the
-            // same app (desktop file) the next best.
-            const pid = windows.tasks.data(index, TaskManager.AbstractTasksModel.AppPid);
-            const appId = String(windows.tasks.data(index, TaskManager.AbstractTasksModel.AppId) || "").toLowerCase();
-            let score = 0;
-            if (pids.includes(pid)) {
-                score = 2;
-            } else if (entry.length > 0 && appId.length > 0
-                       && (appId === entry || appId.endsWith("." + entry) || entry.endsWith("." + appId))) {
-                score = 1;
-            }
-            if (score === 0) {
+            const owner = ownership(player, index);
+            if (owner === 0) {
                 continue;
             }
-
-            // Among equal matches, the window used most recently.
-            const lastActivated = windows.tasks.data(index, TaskManager.AbstractTasksModel.LastActivated);
-            const time = lastActivated ? new Date(lastActivated).getTime() : 0;
-            if (score > bestScore || (score === bestScore && time > bestTime)) {
-                best = index;
-                bestScore = score;
-                bestTime = time;
+            const lastActivated = roleData(index, TaskManager.AbstractTasksModel.LastActivated);
+            const candidate = {
+                index: index,
+                owner: owner,
+                title: titleMatch(player, index) >= 0.5 ? 1 : 0,
+                remembered: windows.rememberedWindow.length > 0
+                            && windowKey(index) === windows.rememberedWindow ? 1 : 0,
+                time: lastActivated ? new Date(lastActivated).getTime() : 0,
+            };
+            const key = best ? keys.find(k => candidate[k] !== best[k]) : undefined;
+            if (!best || (key !== undefined && candidate[key] > best[key])) {
+                best = candidate;
             }
         }
         return best;
     }
 
-    function raise(player: var): void {
+    // Remembers the window that shows the track now, if one does.
+    function noteTrackWindow(): void {
+        if (!windows.player || normalized(windows.player.track).length < 3) {
+            return;
+        }
+        const best = bestWindow(windows.player);
+        if (best && best.title) {
+            windows.rememberedWindow = windowKey(best.index);
+        }
+    }
+
+    function raise(): void {
+        const player = windows.player;
         if (!player) {
             return;
         }
-        const index = windowFor(player);
-        if (index) {
-            windows.tasks.requestActivate(index);
-        } else if (player.canRaise) {
-            player.Raise();
+        const best = bestWindow(player);
+        const about = `${player.identity} (desktop entry "${player.desktopEntry}", pids ${player.instancePid}/${player.kdePid})`;
+        if (best) {
+            console.info(`plasma-wisp: raising a window of ${about}:`,
+                         `app ${roleData(best.index, TaskManager.AbstractTasksModel.AppId)},`,
+                         `pid ${roleData(best.index, TaskManager.AbstractTasksModel.AppPid)},`,
+                         `owner ${best.owner}, title ${best.title}, remembered ${best.remembered}`);
+            windows.tasks.requestActivate(best.index);
+        } else {
+            console.warn(`plasma-wisp: no window found for ${about} among ${windows.tasks.rowCount()} tasks;`,
+                         player.canRaise ? "asking the player to raise itself" : "it can't raise itself either");
+            if (player.canRaise) {
+                player.Raise();
+            }
         }
     }
+
+    // Look for the track's window when the track or a window title changes.
+    // Titles change often, so the look waits for a quiet moment.
+    property Timer noteTimer: Timer {
+        interval: 300
+        onTriggered: windows.noteTrackWindow()
+    }
+    property Connections taskConnections: Connections {
+        target: windows.tasks
+        function onDataChanged(): void { windows.noteTimer.restart(); }
+        function onRowsInserted(): void { windows.noteTimer.restart(); }
+    }
+    property Connections playerConnections: Connections {
+        target: windows.player
+        ignoreUnknownSignals: true
+        function onTrackChanged(): void { windows.noteTimer.restart(); }
+    }
+    onPlayerChanged: noteTimer.restart()
 }
