@@ -69,6 +69,10 @@ windows below.
   Do Not Disturb (critical ones still glow), blocked apps and low-priority
   settings are respected. The wisp never shows the notification's text.
 
+- **Settings:** where the wisp sits, its size, the idle line, the glow,
+  the accent color and what it shows can all be changed, and the wisp
+  follows right away. See [Settings](#settings).
+
 The player shown is the one Plasma's Media Player widget picks when set to
 choose automatically: the one playing, or else the one that played last.
 The trail, the bar meter and the glow only animate while something changes:
@@ -93,17 +97,18 @@ that widget removed, the wisp shows neither.
 - Extra CMake Modules (ECM) and libplasma 6 development files
 - Qt 6.6 or newer: Qt Declarative (Quick, QML) development files
 - At runtime: layer-shell-qt (QML module `org.kde.layershell`), Kirigami,
-  and Plasma's own MPRIS, task and notification models (part of
-  plasma-workspace, which every Plasma desktop has)
+  KCMUtils and KDeclarative (for the settings page), and Plasma's own MPRIS,
+  task and notification models (part of plasma-workspace, which every Plasma
+  desktop has)
 
 Package names differ between distributions. For example:
 
 ```sh
 # Arch Linux
-sudo pacman -S --needed base-devel cmake extra-cmake-modules qt6-declarative libplasma layer-shell-qt kirigami
+sudo pacman -S --needed base-devel cmake extra-cmake-modules qt6-declarative libplasma layer-shell-qt kirigami kcmutils kdeclarative
 
 # Fedora
-sudo dnf install cmake gcc-c++ extra-cmake-modules qt6-qtdeclarative-devel libplasma-devel layer-shell-qt kf6-kirigami
+sudo dnf install cmake gcc-c++ extra-cmake-modules qt6-qtdeclarative-devel libplasma-devel layer-shell-qt kf6-kirigami kf6-kcmutils kf6-kdeclarative
 ```
 
 CMake lists anything missing in its summary at the end of the configure step.
@@ -150,6 +155,30 @@ Mode**), where its icon shows again.
 
 For now the wisp appears on the primary screen only, and each added widget
 opens its own wisp, so add it once.
+
+### Settings
+
+There are two ways to open the settings:
+
+- Right-click the wisp itself (the line or the capsule).
+- Or enter edit mode (right-click the desktop, **Enter Edit Mode**),
+  right-click the widget's icon and choose **Configure Plasma Wisp…**
+
+Changes take effect as soon as you press **Apply** or **OK**; there is no
+need to restart the shell.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Position | Top center | Top center, top left, top right or bottom center. At the bottom the capsule grows upward. |
+| Distance from the edge | 10 px | How far the wisp sits from the screen edge. |
+| Full screen | On | Fades the wisp out, and lets every click through, while a full-screen window (a video, a game) is active on its screen. |
+| Capsule size | 100 % | Scales the capsule and everything in it, 50 % to 200 %. |
+| Line length, thickness | 160 px, 4 px | The idle line's size on screen, whatever the capsule size. |
+| When idle | Line shown | Hide the line: nothing shows until something happens, and the top of the screen takes no clicks. A notification shows the line for the length of its glow. |
+| Glow | 100 % | How strong the glows are, from off to 150 %. |
+| Accent color | From the cover art | The cover art's color (else the system accent), always the system accent, or a color of your own. |
+| Show | All | Music and videos, file copies and other jobs, downloads and app progress, the notification glow; each can be turned off. |
+| Paused media | Goes after 2 minutes | How long paused music or video keeps the capsule up before the wisp goes back to the line. Browsers keep a paused player around after a video ends; this lets it go. Playing again brings it back. |
 
 ### Update
 
