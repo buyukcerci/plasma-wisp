@@ -93,10 +93,11 @@ class Store(QObject):
         self.inhibited = False
 
     def notify(self, summary, app="Test", urgency=NORMAL, age_ms=0, body="", icon="", app_icon="",
-               desktop_entry=""):
+               desktop_entry="", notify_rc="", category=""):
         row = self._row(NOTIFICATION, summary=summary, applicationName=app, urgency=urgency,
                         created=QDateTime.currentDateTime().addMSecs(-age_ms), body=body, iconName=icon,
-                        applicationIconName=app_icon, desktopEntry=desktop_entry)
+                        applicationIconName=app_icon, desktopEntry=desktop_entry, notifyRcName=notify_rc,
+                        category=category)
         self.rows.append(row)
         self.rowsChanged.emit()
         return row
@@ -128,7 +129,7 @@ class Store(QObject):
             "desktopEntry": "", "urgency": NORMAL, "created": QDateTime.currentDateTime(),
             "addedDuringInhibition": self.inhibited, "jobState": STOPPED, "percentage": 0,
             "jobError": 0, "suspendable": False, "killable": False, "jobDetails": None,
-            "body": "", "iconName": "", "applicationIconName": "",
+            "body": "", "iconName": "", "applicationIconName": "", "notifyRcName": "", "category": "",
         }
         row.update(values)
         # Plasma marks all but critical notifications that come in under Do
@@ -174,6 +175,8 @@ class Notifications(QAbstractListModel):
         BodyRole = Qt.UserRole + 13
         IconNameRole = Qt.UserRole + 14
         ApplicationIconNameRole = Qt.UserRole + 15
+        NotifyRcNameRole = Qt.UserRole + 16
+        CategoryRole = Qt.UserRole + 17
 
     class JobState(IntEnum):
         JobStateStopped = STOPPED
@@ -206,7 +209,8 @@ class Notifications(QAbstractListModel):
         Roles.JobStateRole: "jobState", Roles.PercentageRole: "percentage", Roles.JobErrorRole: "jobError",
         Roles.SuspendableRole: "suspendable", Roles.KillableRole: "killable",
         Roles.JobDetailsRole: "jobDetails", Roles.BodyRole: "body", Roles.IconNameRole: "iconName",
-        Roles.ApplicationIconNameRole: "applicationIconName",
+        Roles.ApplicationIconNameRole: "applicationIconName", Roles.NotifyRcNameRole: "notifyRcName",
+        Roles.CategoryRole: "category",
     }
 
     def __init__(self, parent=None):

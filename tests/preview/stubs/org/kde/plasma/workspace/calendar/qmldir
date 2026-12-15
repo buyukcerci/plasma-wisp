@@ -1,0 +1,4 @@
+module org.kde.plasma.workspace.calendar
+EventPluginsManager 2.0 EventPluginsManager.qml
+Calendar 2.0 Calendar.qml
+singleton CalendarTest 1.0 CalendarTest.qml

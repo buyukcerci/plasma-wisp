@@ -26,7 +26,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PySide6.QtCore import Property, QEventLoop, QObject, QPoint, QPointF, QRect, QRectF, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import (Property, QDateTime, QEventLoop, QObject, QPoint, QPointF, QRect, QRectF, Qt, QTime,
+                            QTimer, QUrl, Signal, Slot)
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QImage, QLinearGradient, QPainter
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow
@@ -1052,6 +1053,139 @@ def main():
     click(cx, 8)
     wait(200)
     check(not left, "a left click does not")
+
+    # Calendar: off by default, and then the plugin is not even loaded.
+    calendar_test = engine.singletonInstance("org.kde.plasma.workspace.calendar", "CalendarTest")
+    QDesktopServices.setUrlHandler("https", urls, "open")
+    move(cx, 250)
+    wait(900)
+    check(calendar_test.property("loads") == 0, "calendar off: the plugin is not loaded")
+
+    def center(item):
+        point = item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
+        return round(point.x()), round(point.y())
+
+    def button(text):
+        found = [item for item in items() if shown(item) and item.property("text") == text
+                 and not item.metaObject().className().startswith("QQuickText")]
+        return found[0] if found else None
+
+    minute = 60000
+    now = QDateTime.currentMSecsSinceEpoch()
+    midnight = QDateTime(QDateTime.currentDateTime().date(), QTime(0, 0)).toMSecsSinceEpoch()
+    meet = "https://meet.google.com/abc-defg-hij"
+    calendar_test.setProperty("events", [
+        {"title": "Haftalık plan", "description": f"Katıl: {meet}.", "start": now + 7 * minute + 30000,
+         "end": now + 37 * minute, "allDay": False, "color": "#4285f4"},
+        {"title": "Öğle yemeği", "description": "", "start": now + 3 * 60 * minute,
+         "end": now + 4 * 60 * minute, "allDay": False, "color": ""},
+        {"title": "Tatil", "description": "", "start": midnight, "end": midnight + 24 * 60 * minute - 1,
+         "allDay": True, "color": ""},
+    ])
+    controller.setProperty("calendarEvents", True)
+    wait(1300)
+    shot("35-event")
+    check(calendar_test.property("loads") == 1, "calendar on: the plugin is loaded once")
+    check(collapsed() == "event", f"an event in eight minutes: its capsule ({collapsed()})")
+    shown_texts = texts()
+    check("Haftalık plan" in shown_texts and "8 min" in shown_texts, f"title and countdown ({shown_texts})")
+    check("Tatil" not in shown_texts, "all-day events do not show")
+    check(frames_during(800) > 5, "an event comes up: a glow")
+    wait(2000)
+    check(frames_during(800) == 0, "event at rest, after the glow: nothing repaints")
+
+    move(cx, 25)
+    wait(900)
+    shot("36-event-expanded")
+    check(wisp.property("expandedMode") == "event", "hovered: the event opens")
+    shown_texts = texts()
+    check("in 8 min" in shown_texts and "Join" in shown_texts, f"countdown and Join ({shown_texts})")
+    check(any(t.startswith("Next: ") and "Öğle yemeği" in t for t in shown_texts), "the next event")
+    check(any("Google Meet" in t for t in shown_texts), "the meeting service")
+    urls.opened.clear()
+    join_text = [i for i in items() if shown(i) and i.metaObject().className().startswith("QQuickText")
+                 and i.property("text") == "Join"]
+    if join_text:
+        click(*center(join_text[0]))
+    wait(300)
+    check(urls.opened == [meet], f"Join opens the meeting ({urls.opened})")
+
+    hide = button("Hide this event")
+    check(hide is not None, "a button hides the event")
+    if hide is not None:
+        click(*center(hide))
+    move(cx, 250)
+    wait(1500)
+    check(collapsed() == "line" and not wisp.property("eventActive"), f"hidden: back to the line ({collapsed()})")
+
+    # A link that is not a meeting's is not opened; the capsule opens the
+    # meeting with a click.
+    calendar_test.setProperty("events", [
+        {"title": "Standup", "description": "Notlar: https://example.com/notes", "start": now + 2 * minute,
+         "end": now + 17 * minute, "allDay": False, "color": ""},
+        {"title": "Müşteri", "description": "https://us02web.zoom.us/j/123?pwd=x", "start": now + 4 * minute,
+         "end": now + 34 * minute, "allDay": False, "color": "#e67c73"},
+    ])
+    wait(900)
+    check(wisp.property("calendarEvent").toVariant()["title"] == "Standup" and wisp.property("eventLink") == "",
+          "a notes link is not a meeting link")
+    urls.opened.clear()
+    click(cx, 10 + 26)
+    wait(300)
+    check(urls.opened == [], "no meeting link: a click opens nothing")
+    move(cx, 250)
+    wait(900)
+
+    # With music, the event is the chip; the chip joins.
+    play()
+    calendar_test.setProperty("events", [
+        {"title": "Müşteri", "description": "https://us02web.zoom.us/j/123?pwd=x", "start": now + 4 * minute,
+         "end": now + 34 * minute, "allDay": False, "color": "#e67c73"},
+    ])
+    wait(900)
+    shot("37-event-chip-over-music")
+    check(collapsed() == "both", f"music and an event: the chip ({collapsed()})")
+    check("4 min" in texts(), f"the chip counts down ({texts()})")
+    stop()
+    calendar_test.setProperty("events", [])
+    wait(900)
+    check(collapsed() == "line", "no events: the line")
+    controller.setProperty("calendarEvents", False)
+    wait(300)
+
+    # New mail from KDE's mail notifier: sender, subject, how many.
+    notifications.notify("", app="New Mail Notifier", notify_rc="akonadi_newmailnotifier_agent",
+                         app_icon="kmail", category="email.arrived",
+                         body="From: Ayşe Yılmaz &lt;ayse@example.com&gt;<br/>Subject: Fatura hazır"
+                              "<br/>In: Inbox (Gmail)")
+    wait(900)
+    shot("38-mail")
+    shown_texts = texts()
+    check(notice_shown() and any(t.startswith("Ayşe Yılmaz") for t in shown_texts)
+          and any("Fatura hazır" in t for t in shown_texts), f"mail: sender and subject ({shown_texts})")
+    wait(5200)
+    notifications.notify("", app="New Mail Notifier", notify_rc="akonadi_newmailnotifier_agent",
+                         app_icon="kmail", body="2 new emails in Inbox from \"Gmail\"")
+    wait(900)
+    shot("39-mail-count")
+    check("3 new" in texts() and "New mail" in texts(), f"three mails since the last click ({texts()})")
+    wait(5200)
+
+    # Gmail in a browser tab.
+    notifications.notify("Mehmet Kaya", app="Brave", desktop_entry="brave-browser",
+                         body="mail.google.com\nToplantı notları")
+    wait(900)
+    shown_texts = texts()
+    check("Mehmet Kaya" in shown_texts and not any("mail.google.com" in t for t in shown_texts),
+          f"Gmail tab: sender and subject, no site line ({shown_texts})")
+    wait(5200)
+    controller.setProperty("mailNotices", False)
+    notifications.notify("", app="New Mail Notifier", notify_rc="akonadi_newmailnotifier_agent",
+                         body="From: Ali<br/>Subject: Merhaba<br/>In: Inbox")
+    wait(900)
+    check(notice_shown() and not any(t.endswith(" new") for t in texts()), "mail off: a plain notification")
+    controller.setProperty("mailNotices", True)
+    wait(5200)
 
     qml_warnings = [w for w in warnings if "ui/" in w or "Preview" in w]
     for w in qml_warnings:
