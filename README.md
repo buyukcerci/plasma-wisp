@@ -104,6 +104,8 @@ that widget removed, the wisp shows neither.
   architecture.
 - [docs/mockup/](docs/mockup/): the interactive look-and-feel mockup. Open
   `docs/mockup/index.html` in a browser.
+- [docs/performance.md](docs/performance.md): what the wisp costs in each
+  state, and how to measure it in your own session.
 
 ## Building and trying it
 
