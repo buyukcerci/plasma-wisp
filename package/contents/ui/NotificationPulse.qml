@@ -21,6 +21,9 @@ import org.kde.notificationmanager as NotificationManager
 QtObject {
     id: pulse
 
+    // Off: notifications are not watched.
+    property bool enabled: true
+
     // A notification popped up.
     signal arrived()
 
@@ -33,7 +36,7 @@ QtObject {
     property NotificationManager.Settings settings: NotificationManager.Settings {}
 
     property Instantiator model: Instantiator {
-        active: NotificationManager.Server.valid
+        active: pulse.enabled && NotificationManager.Server.valid
         delegate: NotificationManager.Notifications {
             id: popups
 

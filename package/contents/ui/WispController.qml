@@ -16,14 +16,53 @@ import org.kde.kirigami as Kirigami
  *
  * The accent is taken from the playing track's cover art, or is the system
  * accent when there is no music, no cover, or the cover is too grey to give
- * a color.
+ * a color. The settings can pin it to the system accent or a color of
+ * their own.
+ *
+ * The settings (package/contents/config/main.xml) come in as the properties
+ * below; the defaults are the same as the settings' own. Each change takes
+ * effect right away.
  */
 QtObject {
     id: controller
 
     property color systemAccent: "#3daee9"
 
-    readonly property color accentColor: controller.media.active && hasArtAccent ? artAccent : systemAccent
+    // Placement and size.
+    property int position: WispWindow.TopCenter
+    property int edgeOffset: 10 // pixels
+    property int sizePercent: 100
+    property int lineLength: 160 // pixels on screen
+    property int lineThickness: 4 // pixels on screen
+    property bool hideIdleLine: false
+    property bool hideOnFullScreen: true
+
+    // Look.
+    property int glowPercent: 100 // 0 (off) to 150
+    // 0: from the cover art, 1: the system accent, 2: customAccent.
+    property int accentSource: 0
+    property color customAccent: "#3daee9"
+
+    // What it shows.
+    property bool showMedia: true
+    property bool showJobs: true
+    property bool showDownloads: true
+    property bool notificationGlow: true
+    // Seconds before paused music goes back to the line; 0: never.
+    property int pauseHideDelay: 120
+
+    // The wisp was right-clicked: open the settings.
+    signal configureRequested()
+
+    readonly property real sizeScale: Math.max(0.5, Math.min(2, sizePercent / 100))
+    readonly property bool mediaShown: showMedia && controller.media.active
+
+    readonly property color accentColor: {
+        if (accentSource === 2) {
+            return customAccent;
+        }
+        return accentSource === 0 && mediaShown && hasArtAccent ? artAccent : systemAccent;
+    }
 
     property color artAccent: systemAccent
     property bool hasArtAccent: false
@@ -55,7 +94,8 @@ QtObject {
     }
 
     property MediaSource media: MediaSource {
-        trackPosition: controller.window.wisp.expanded
+        trackPosition: controller.mediaShown && controller.window.wisp.expanded
+        pausedTimeout: Math.max(0, controller.pauseHideDelay) * 1000
         // Without art the accent goes back to the system's; with new art the
         // previous color stays until the new one is known.
         onArtUrlChanged: {
@@ -70,6 +110,7 @@ QtObject {
     }
 
     property JobSource jobs: JobSource {
+        enabled: controller.showJobs
         raiseApp: (desktopEntry, appName) => controller.playerWindows.raiseApp(desktopEntry, appName)
     }
 
@@ -79,10 +120,18 @@ QtObject {
     }
 
     // All jobs, newest first.
-    readonly property var activities: jobs.items.concat(appProgress.items).sort((a, b) => b.since - a.since)
+    readonly property var activities: (showJobs ? jobs.items : [])
+        .concat(showDownloads ? appProgress.items : [])
+        .sort((a, b) => b.since - a.since)
 
     property NotificationPulse notificationPulse: NotificationPulse {
+        enabled: controller.notificationGlow
         onArrived: controller.window.wisp.pulse()
+    }
+
+    property FullScreenWatch fullScreenWatch: FullScreenWatch {
+        enabled: controller.hideOnFullScreen
+        screenGeometry: controller.window.screenGeometry
     }
 
     property Kirigami.ImageColors artColors: Kirigami.ImageColors {
@@ -91,8 +140,18 @@ QtObject {
     }
 
     property WispWindow window: WispWindow {
+        position: controller.position
+        edgeOffset: Math.max(0, controller.edgeOffset)
+        sizeScale: controller.sizeScale
+        hidden: controller.fullScreenWatch.fullScreen
+
+        // The line's sizes are on-screen pixels, whatever the wisp's size.
+        wisp.lineLength: Math.max(8, controller.lineLength) / controller.sizeScale
+        wisp.lineThickness: Math.max(1, controller.lineThickness) / controller.sizeScale
+        wisp.idleLineHidden: controller.hideIdleLine
+        wisp.glow: Math.max(0, Math.min(150, controller.glowPercent)) / 100
         wisp.accentColor: controller.accentColor
-        wisp.mediaActive: controller.media.active
+        wisp.mediaActive: controller.mediaShown
         wisp.mediaPlaying: controller.media.playing
         wisp.mediaTitle: controller.media.title
         wisp.mediaArtist: controller.media.artist
@@ -120,6 +179,9 @@ QtObject {
         }
         function onActivated(): void {
             controller.playerWindows.raise();
+        }
+        function onConfigureRequested(): void {
+            controller.configureRequested();
         }
         function onCoverStatusChanged(): void {
             if (controller.window.wisp.coverStatus === Image.Ready) {

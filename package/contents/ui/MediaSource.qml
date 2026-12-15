@@ -22,6 +22,12 @@ QtObject {
     // nobody looks, so nothing runs needlessly.
     property bool trackPosition: false
 
+    // After music has been paused this long (milliseconds), the wisp lets it
+    // go and turns back into the line, until it plays again or another track
+    // comes. 0 keeps paused music up for good. Browsers keep a paused player
+    // around after a video ends, which would otherwise stay up forever.
+    property int pausedTimeout: 0
+
     // The current player (a PlayerContainer), or null when nothing plays.
     readonly property var player: source.mpris2Model.currentPlayer
 
@@ -34,6 +40,9 @@ QtObject {
     // off only after a short delay: some players briefly report "stopped"
     // between tracks, and the capsule should not flicker back to the line.
     property bool active: false
+
+    // Paused for longer than pausedTimeout.
+    property bool pausedLong: false
 
     readonly property string title: player?.track || player?.identity || ""
     readonly property string artist: player?.artist ?? ""
@@ -78,7 +87,7 @@ QtObject {
     }
 
     function updateActive(): void {
-        if (live && title.length > 0) {
+        if (live && title.length > 0 && !pausedLong) {
             source.inactiveTimer.stop();
             active = true;
         } else if (active) {
@@ -87,13 +96,24 @@ QtObject {
     }
 
     onLiveChanged: updateActive()
+    onPlayingChanged: {
+        if (playing && pausedLong) {
+            pausedLong = false;
+            updateActive();
+        }
+    }
+    onPausedLongChanged: updateActive()
     onTitleChanged: {
+        pausedLong = false;
         updateActive();
         if (trackPosition) {
             syncPosition();
         }
     }
-    onPlayerChanged: syncPosition()
+    onPlayerChanged: {
+        pausedLong = false;
+        syncPosition();
+    }
     onTrackPositionChanged: {
         if (trackPosition) {
             syncPosition();
@@ -123,6 +143,12 @@ QtObject {
 
     property Timer inactiveTimer: Timer {
         interval: 1500
-        onTriggered: source.active = source.live && source.title.length > 0
+        onTriggered: source.active = source.live && source.title.length > 0 && !source.pausedLong
+    }
+
+    property Timer pausedTimer: Timer {
+        interval: Math.max(1, source.pausedTimeout)
+        running: source.pausedTimeout > 0 && source.live && !source.playing && !source.pausedLong
+        onTriggered: source.pausedLong = true
     }
 }

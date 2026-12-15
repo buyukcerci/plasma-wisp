@@ -23,6 +23,9 @@ import "format.js" as Format
 QtObject {
     id: source
 
+    // Off: no jobs are read.
+    property bool enabled: true
+
     // Opens a URL, or raises an app's window (desktop entry, app name).
     // Set by WispController.
     property var openUrl: url => Qt.openUrlExternally(url)
@@ -49,7 +52,7 @@ QtObject {
     }
 
     property Instantiator model: Instantiator {
-        active: NotificationManager.Server.valid
+        active: source.enabled && NotificationManager.Server.valid
         delegate: NotificationManager.Notifications {
             showNotifications: false
             showJobs: true

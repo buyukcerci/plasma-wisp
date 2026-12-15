@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Stand-in for Plasma's TasksModel, for the preview only: one window per
-// entry of TaskTest.windows ({ appId, appName, title, pid, lastActivated }).
+// entry of TaskTest.windows ({ appId, appName, title, pid, lastActivated,
+// fullScreen, minimized, screen }), the active one being TaskTest.active.
 import QtQml
 QtObject {
     id: model
@@ -9,14 +10,16 @@ QtObject {
     property bool filterByVirtualDesktop
     property bool filterByScreen
     property bool filterByActivity
+    readonly property var activeTask: TaskTest.active >= 0 ? index(TaskTest.active, 0) : { row: -1, valid: false }
     signal dataChanged()
     signal rowsInserted()
+    signal rowsRemoved()
     property Connections test: Connections {
         target: TaskTest
         function onWindowsChanged() { model.dataChanged(); }
     }
     function rowCount() { return TaskTest.windows.length; }
-    function index(row, column) { return { row: row }; }
+    function index(row, column) { return { row: row, valid: row >= 0 && row < TaskTest.windows.length }; }
     function data(index, role) {
         const w = TaskTest.windows[index.row];
         switch (role) {
@@ -25,6 +28,10 @@ QtObject {
         case 258: return w.appName || "";
         case 262: return ["window-" + index.row];
         case 265: return true;
+        case 270: return index.row === TaskTest.active;
+        case 271: return w.minimized === true;
+        case 272: return w.fullScreen === true;
+        case 273: return w.screen ?? Qt.rect(0, 0, 1920, 1080);
         case 280: return w.pid;
         case 290: return w.lastActivated;
         }
