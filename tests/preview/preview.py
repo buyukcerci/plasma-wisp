@@ -337,7 +337,8 @@ def main():
     check(player.log == ["Raise"] and tasks_test.property("activated") == -1,
           "browser integration: tab raised, window waits for it")
     tasks_test.setProperty("windows", [dict(other, title="Mail - Brave", lastActivated=3000), playing])
-    wait(50)
+    # The wait also lets the wisp note this window as the track's.
+    wait(400)
     check(tasks_test.property("activated") == 1, "browser integration: the retitled window comes up")
     # The playing tab is already showing: its window comes up at once.
     player.log.clear()
