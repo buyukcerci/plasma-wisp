@@ -27,6 +27,10 @@ QtObject {
 
     property bool activeFullScreen: false
 
+    readonly property var watchedRoles: [TaskManager.AbstractTasksModel.IsActive,
+        TaskManager.AbstractTasksModel.IsFullScreen, TaskManager.AbstractTasksModel.IsMinimized,
+        TaskManager.AbstractTasksModel.ScreenGeometry]
+
     function update(): void {
         const index = tasks.activeTask;
         if (!enabled || !index || !index.valid) {
@@ -59,7 +63,13 @@ QtObject {
         filterByActivity: false
 
         onActiveTaskChanged: Qt.callLater(watch.update)
-        onDataChanged: Qt.callLater(watch.update)
+        // Only the roles update() reads: not titles or moves, which change
+        // all the time.
+        onDataChanged: (topLeft, bottomRight, roles) => {
+            if (!roles || roles.length === 0 || roles.some(role => watch.watchedRoles.includes(role))) {
+                Qt.callLater(watch.update);
+            }
+        }
         onRowsInserted: Qt.callLater(watch.update)
         onRowsRemoved: Qt.callLater(watch.update)
     }

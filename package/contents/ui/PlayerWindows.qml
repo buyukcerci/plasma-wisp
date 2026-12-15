@@ -78,22 +78,14 @@ QtObject {
      * 5 same process, 4 a parent process of the player's,
      * 3 same desktop file, 2 same app name, 0 not at all.
      */
-    function ownership(player: var, index: var): int {
+    function ownership(player: var, index: var, ancestors: var): int {
         const pid = roleData(index, TaskManager.AbstractTasksModel.AppPid) || 0;
         const playerPids = [player.instancePid, player.kdePid].filter(p => p > 0);
         if (pid > 0 && playerPids.includes(pid)) {
             return 5;
         }
-        if (pid > 1) {
-            for (const start of playerPids) {
-                let p = start;
-                for (let depth = 0; depth < 4 && p > 1; ++depth) {
-                    p = Private.ProcessInfo.parentPid(p);
-                    if (p === pid) {
-                        return 4;
-                    }
-                }
-            }
+        if (pid > 1 && (ancestors ?? parentPids(player)).includes(pid)) {
+            return 4;
         }
 
         const appId = normalized(roleData(index, TaskManager.AbstractTasksModel.AppId));
@@ -109,6 +101,22 @@ QtObject {
             return 2;
         }
         return 0;
+    }
+
+    // The parent processes of the player's (up to four levels each), read
+    // from /proc once for all windows.
+    function parentPids(player: var): var {
+        const parents = [];
+        for (const start of [player.instancePid, player.kdePid]) {
+            let p = start;
+            for (let depth = 0; depth < 4 && p > 1; ++depth) {
+                p = Private.ProcessInfo.parentPid(p);
+                if (p > 1) {
+                    parents.push(p);
+                }
+            }
+        }
+        return parents;
     }
 
     /*
@@ -143,13 +151,14 @@ QtObject {
     // remember, the window remembered for the track counts for nothing.
     function bestWindow(player: var, remember: bool): var {
         const keys = ["owner", "title", "remembered", "time"];
+        const ancestors = parentPids(player);
         let best = null;
         for (let row = 0; row < windows.tasks.rowCount(); ++row) {
             const index = windows.tasks.index(row, 0);
             if (!roleData(index, TaskManager.AbstractTasksModel.IsWindow)) {
                 continue;
             }
-            const owner = ownership(player, index);
+            const owner = ownership(player, index, ancestors);
             if (owner === 0) {
                 continue;
             }
@@ -276,21 +285,36 @@ QtObject {
         return true;
     }
 
+    // The window roles noteTrackWindow() reads. Other changes, such as a
+    // window being moved or resized, don't make it look again.
+    readonly property var watchedRoles: [Qt.DisplayRole,
+        TaskManager.AbstractTasksModel.AppId, TaskManager.AbstractTasksModel.AppName,
+        TaskManager.AbstractTasksModel.AppPid, TaskManager.AbstractTasksModel.IsWindow,
+        TaskManager.AbstractTasksModel.WinIdList]
+
     // Look for the track's window when the track or a window title changes.
-    // Titles change often, so the look waits for a quiet moment.
+    // Titles change often, so the look waits for a quiet moment, and only
+    // while there is a track to look for.
     property Timer noteTimer: Timer {
         interval: 300
         onTriggered: windows.noteTrackWindow()
     }
-    property Connections taskConnections: Connections {
-        target: windows.tasks
-        function onDataChanged(): void {
-            if (windows.tabTimer.running) {
-                windows.finishTabRaise(false);
-            }
+    function noteSoon(): void {
+        if (windows.player) {
             windows.noteTimer.restart();
         }
-        function onRowsInserted(): void { windows.noteTimer.restart(); }
+    }
+    property Connections taskConnections: Connections {
+        target: windows.tasks
+        function onDataChanged(topLeft: var, bottomRight: var, roles: var): void {
+            if (!roles || roles.length === 0 || roles.some(role => windows.watchedRoles.includes(role))) {
+                if (windows.tabTimer.running) {
+                    windows.finishTabRaise(false);
+                }
+                windows.noteSoon();
+            }
+        }
+        function onRowsInserted(): void { windows.noteSoon(); }
     }
     property Connections playerConnections: Connections {
         target: windows.player

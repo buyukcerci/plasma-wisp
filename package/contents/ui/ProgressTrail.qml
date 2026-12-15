@@ -90,8 +90,11 @@ Item {
         return points;
     }
 
-    readonly property var trackPoints: outline(1)
-    readonly property var trailPoints: outline(shownProgress)
+    // Worked out only while the trail shows: hidden, it would still follow
+    // every frame of the capsule's changes of shape, and the shapes below
+    // would lay out their paths again each time.
+    readonly property var trackPoints: visible ? outline(1) : []
+    readonly property var trailPoints: visible ? outline(shownProgress) : [Qt.point(0, 0)]
     readonly property point head: trailPoints[trailPoints.length - 1]
 
     Shape {
