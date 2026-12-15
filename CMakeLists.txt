@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Plasma Wisp contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+cmake_minimum_required(VERSION 3.22)
+
+project(plasma-wisp VERSION 0.1.0)
+
+set(QT_MIN_VERSION "6.6.0")
+set(KF6_MIN_VERSION "6.0.0")
+set(PLASMA_MIN_VERSION "6.0.0")
+
+find_package(ECM ${KF6_MIN_VERSION} REQUIRED NO_MODULE)
+set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
+
+include(KDEInstallDirs)
+include(KDECMakeSettings)
+include(KDECompilerSettings NO_POLICY_SCOPE)
+include(ECMFindQmlModule)
+include(FeatureSummary)
+
+find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS Gui Qml Quick)
+find_package(Plasma ${PLASMA_MIN_VERSION} REQUIRED)
+
+# Needed at runtime only; checked here so a missing package shows up early.
+ecm_find_qmlmodule(org.kde.kirigami)
+
+plasma_install_package(package io.github.buyukcerci.plasmawisp)
+
+feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)

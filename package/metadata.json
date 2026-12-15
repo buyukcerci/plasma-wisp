@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Plasma Wisp contributors"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "A floating wisp of light at the top of the screen that shows background activity",
+        "EnabledByDefault": true,
+        "Icon": "notifications",
+        "Id": "io.github.buyukcerci.plasmawisp",
+        "License": "GPL-2.0-or-later",
+        "Name": "Plasma Wisp",
+        "Version": "0.1.0",
+        "Website": "https://github.com/buyukcerci/plasma-wisp"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
