@@ -86,6 +86,19 @@ windows below.
   settings are respected. Plasma's own popup still shows the whole
   notification.
 
+- **Over windows:** when a window reaches under the wisp, such as a
+  maximized browser or terminal with its tabs along the top, the wisp steps
+  aside: it becomes a slim line flat against the screen edge that every
+  click goes through, so the tabs under it can be clicked. Music and jobs
+  stay the line too, still lit. It comes out as the capsule for a few
+  seconds when something happens (a new track, play or pause, a job that
+  starts or ends, a notification's summary), and hovering it then keeps it
+  out. A keyboard shortcut brings it out at any time and puts it back
+  (**Configure Plasma Wisp… > Keyboard Shortcuts**). It can instead make
+  room for itself as a panel does, or stay over the windows. Windows on
+  other screens, desktops or activities, minimized ones and ones lower down
+  don't count.
+
 - **Settings:** where the wisp sits, its size, the idle line, light or
   dark, the glow, the accent color and what it shows can all be changed, and the wisp
   follows right away. See [Settings](#settings).
@@ -190,6 +203,7 @@ need to restart the shell.
 | --- | --- | --- |
 | Position | Top center | Top center, top left, top right or bottom center. At the bottom the capsule grows upward. |
 | Distance from the edge | 10 px | How far the wisp sits from the screen edge. |
+| Over windows | Step aside | When a window's tabs or title bar lie under the wisp: **Step aside** (a slim line that clicks go through, coming out briefly when something happens or on its keyboard shortcut), **Make room** (maximized windows start below the capsule, as with a panel; at the top or bottom center only, in a corner it steps aside), or **Stay on top** (covers them, as before). |
 | Full screen | On | Fades the wisp out, and lets every click through, while a full-screen window (a video, a game) is active on its screen. |
 | Capsule size | 100 % | Scales the capsule and everything in it, 50 % to 200 %. |
 | Line length, thickness | 160 px, 4 px | The idle line's size on screen, whatever the capsule size. |
