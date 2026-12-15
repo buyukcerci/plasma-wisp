@@ -16,7 +16,7 @@ to see and check the wisp while developing:
 It goes through idle, hover, playing, expanded, paused and stopped, then a
 file copy, a download, several at once, finished, failed and cancelled
 jobs, notifications with and without Do Not Disturb (the glow, then the
-summary alone, over music, hovered and clicked), and then every
+summary alone, over music, hovered and clicked), light and dark mode, and then every
 setting changed while it runs (position, size, line, glow, accent, sources,
 the pause delay, full-screen windows, right-click). It saves a picture
 of each state, and checks the input area, the buttons, the click that

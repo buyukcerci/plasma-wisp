@@ -8,7 +8,7 @@ wisp of light:
 
 - **Idle:** a thin, softly glowing line at the top edge. No animation runs
   while idle, so it costs no GPU time.
-- **Active:** the line grows into a capsule of dark glass. The line itself
+- **Active:** the line grows into a capsule of glass. The line itself
   stays on as a bright seam along the capsule's edge by the screen edge,
   tints the glass near it, and the glow spreads evenly round the capsule,
   so the capsule floats in the same light as the line.
@@ -16,6 +16,11 @@ wisp of light:
   the task has progressed.
 - **Color:** taken from the playing track's cover art or the system accent
   color.
+- **Light and dark:** by default it follows the Plasma color scheme. Dark
+  is dark glass with light text and a softened line that does not glare on
+  a dark screen; light is frosted white glass with dark text, and a deeper
+  shade of the accent for the line and glow, so they still show on a light
+  wallpaper.
 - **Alerts:** a short shimmer or breathing pulse, then back to rest.
 
 Interaction:
@@ -79,8 +84,8 @@ windows below.
   settings are respected. Plasma's own popup still shows the whole
   notification.
 
-- **Settings:** where the wisp sits, its size, the idle line, the glow,
-  the accent color and what it shows can all be changed, and the wisp
+- **Settings:** where the wisp sits, its size, the idle line, light or
+  dark, the glow, the accent color and what it shows can all be changed, and the wisp
   follows right away. See [Settings](#settings).
 
 The player shown is the one Plasma's Media Player widget picks when set to
@@ -185,6 +190,7 @@ need to restart the shell.
 | Capsule size | 100 % | Scales the capsule and everything in it, 50 % to 200 %. |
 | Line length, thickness | 160 px, 4 px | The idle line's size on screen, whatever the capsule size. |
 | When idle | Line shown | Hide the line: nothing shows until something happens, and the top of the screen takes no clicks. A notification shows the line for the length of its glow, or its summary while that shows. |
+| Theme | Automatic | Light or dark. Automatic follows the Plasma color scheme (as the Plasma style shows it, so the wisp matches the panel) and switches when the scheme does. |
 | Glow | 100 % | How strong the glows are, from off to 150 %. |
 | Accent color | From the cover art | The cover art's color (else the system accent), always the system accent, or a color of your own. |
 | Show | All | Music and videos, file copies and other jobs, downloads and app progress, the notification glow, the notification summary; each can be turned off. |

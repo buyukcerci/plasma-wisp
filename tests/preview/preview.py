@@ -253,7 +253,7 @@ def main():
     check(accent() == "#ff8a5b", f"accent from the cover art ({accent()})")
     check((out / "cover-grab.png").exists(), "cover probe could be grabbed for its colors")
     check(frames_during(1000) > 10, "playing: bar meter animates")
-    # The line stays on as the capsule's seam: white-hot at the top center,
+    # The line stays on as the capsule's seam: bright at the top center,
     # 2 px thin, with the tinted glass below it.
     seam = window.grabWindow().pixelColor(cx, 10)
     under = window.grabWindow().pixelColor(cx, 10 + 6)
@@ -649,7 +649,7 @@ def main():
     # The settings, changed while the wisp runs.
     defaults = {name: controller.property(name) for name in (
         "position", "edgeOffset", "sizePercent", "lineLength", "lineThickness", "hideIdleLine",
-        "hideOnFullScreen", "glowPercent", "accentSource", "customAccent", "showMedia", "showJobs",
+        "hideOnFullScreen", "colorMode", "glowPercent", "accentSource", "customAccent", "showMedia", "showJobs",
         "showDownloads", "notificationGlow", "notificationSummary", "notificationSeconds", "pauseHideDelay")}
 
     def settings(**values):
@@ -840,6 +840,83 @@ def main():
     check(stage.isVisible() and hit()[2] == 316, "not full screen: shown")
     tasks_test.setProperty("active", -1)
     stop()
+
+    # Light and dark. By default the wisp follows the color scheme, which is
+    # dark in the preview.
+    def color_at(x, y):
+        return window.grabWindow().pixelColor(x, y)
+
+    def text_item(text):
+        found = [item for item in items() if item.metaObject().className().startswith("QQuickText")
+                 and shown(item) and item.property("text") == text]
+        return found[0] if found else None
+
+    check(defaults["colorMode"] == 0 and wisp.property("dark"), "follows the color scheme: dark by default")
+    # Inside the capsule, between the title and the bar meter.
+    on_glass = (cx + 40, 10 + 32)
+    for mode in ("dark", "light"):
+        settings(systemDark=mode == "dark")
+        check(wisp.property("dark") == (mode == "dark"), f"{mode} color scheme: {mode} wisp")
+        shot(f"28-{mode}-idle")
+        check(frames_during(800) == 0, f"{mode}: the idle line rests, nothing repaints")
+        play()
+        shot(f"29-{mode}-playing")
+        glass = color_at(*on_glass)
+        title = text_item("Midnight Drive")
+        title_color = QColor(title.property("color")) if title else QColor()
+        if mode == "dark":
+            check(glass.lightness() < 60, f"dark: dark glass ({glass.name()})")
+            check(title_color.lightness() > 200, f"dark: light text ({title_color.name()})")
+        else:
+            check(glass.lightness() > 200, f"light: light glass ({glass.name()})")
+            check(title_color.lightness() < 60, f"light: dark text ({title_color.name()})")
+        seam = color_at(cx, 10)
+        check(abs(seam.lightness() - glass.lightness()) > 25 or seam.hslSaturation() > 80,
+              f"{mode}: the seam stands out from the glass ({seam.name()} on {glass.name()})")
+        move(cx, 25)
+        wait(900)
+        shot(f"30-{mode}-expanded")
+        move(cx, 250)
+        wait(800)
+        stop()
+        job = notifications.add_job(summary="Copying", percentage=45, processedBytes=4.5e8, totalBytes=1.0e9,
+                                    speed=5.0e7, text="photos.zip to Backup")
+        wait(900)
+        shot(f"31-{mode}-job")
+        move(cx, 25)
+        wait(900)
+        shot(f"32-{mode}-job-expanded")
+        move(cx, 250)
+        notifications.update(job.row, jobState=0, jobError=0, percentage=100)
+        wait(4800)
+        settings(notificationSummary=True)
+        notifications.notify("Yeni mesaj", **chat)
+        wait(900)
+        shot(f"33-{mode}-notice")
+        wait(5000)
+
+    # The setting wins over the color scheme, and takes effect at once.
+    settings(systemDark=False, colorMode=2)
+    check(wisp.property("dark"), "Dark: dark even with a light color scheme")
+    settings(systemDark=True, colorMode=1)
+    check(not wisp.property("dark"), "Light: light even with a dark color scheme")
+    play()
+    settings(colorMode=2)
+    check(color_at(*on_glass).lightness() < 60, "switched while showing: the capsule turns dark at once")
+    # The accent, glow and size settings work in light mode too.
+    settings(colorMode=1, accentSource=2, customAccent=QColor("#e040a0"), glowPercent=150, sizePercent=120)
+    cx = window.width() // 2
+    check(accent() == "#e040a0" and not wisp.property("dark"), "light: custom accent")
+    shot("34-light-custom-accent")
+    play()
+    bars = [item for item in items() if item.metaObject().className().startswith("EqBars") and shown(item)]
+    ink = QColor(bars[0].property("color")) if bars else QColor()
+    check(ink.lightness() < 120 and abs(ink.hslHue() - QColor("#e040a0").hslHue()) <= 2,
+          f"light: text in a deeper shade of the same accent ({ink.name()})")
+    stop()
+    reset()
+    settings(systemDark=True)
+    cx = window.width() // 2
 
     # Right-clicking the wisp asks for the settings.
     asked = []
