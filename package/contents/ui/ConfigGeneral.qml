@@ -27,6 +27,7 @@ KCM.SimpleKCM {
     property alias cfg_hideIdleLine: hideIdleLineBox.checked
     property alias cfg_hideOnFullScreen: hideOnFullScreenBox.checked
     property int cfg_colorMode
+    property int cfg_underWindow
     property int cfg_glowPercent
     property int cfg_accentSource
     property color cfg_customAccent
@@ -62,6 +63,27 @@ KCM.SimpleKCM {
             QQC2.Label {
                 text: qsTr("px")
             }
+        }
+
+        QQC2.ComboBox {
+            id: underWindowBox
+            Kirigami.FormData.label: qsTr("Over windows:")
+            model: [qsTr("Step aside, come out when something happens"), qsTr("Make room, as a panel does"),
+                    qsTr("Stay on top of them")]
+            currentIndex: page.cfg_underWindow
+            onActivated: index => page.cfg_underWindow = index
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.disabledTextColor
+            text: underWindowBox.currentIndex === 0
+                ? qsTr("When a window's tabs or title bar lie under the wisp, it tucks away as a slim line that clicks pass through. A keyboard shortcut (Keyboard Shortcuts page) brings it out.")
+                : underWindowBox.currentIndex === 1
+                ? qsTr("Maximized windows start below the wisp. Only at the top or bottom center; in a corner it steps aside instead.")
+                : qsTr("The wisp stays over windows and may cover their tabs.")
         }
 
         QQC2.CheckBox {

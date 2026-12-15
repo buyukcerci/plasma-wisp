@@ -49,6 +49,12 @@
       <label>Hide while a full-screen window is active on the same screen</label>
       <default>true</default>
     </entry>
+    <entry name="underWindow" type="Int">
+      <label>When a window lies under the wisp: 0 step aside (tuck away, come out on news), 1 make room as a panel does (top or bottom center only), 2 stay over it</label>
+      <default>0</default>
+      <min>0</min>
+      <max>2</max>
+    </entry>
 
     <!-- Look -->
     <entry name="colorMode" type="Int">

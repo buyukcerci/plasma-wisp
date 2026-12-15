@@ -8,30 +8,55 @@ import QtQuick
 import org.kde.taskmanager as TaskManager
 
 /*
- * Tells whether the active window is full screen on the wisp's screen, such
- * as a video or a game, so the wisp can step out of the way.
+ * Watches the windows around the wisp, so it can step out of their way:
  *
- * It reads the active window from Plasma's task model, and only looks again
- * when the active window or one of the windows changes; nothing polls.
+ * - fullScreen: the active window is full screen on the wisp's screen, such
+ *   as a video or a game.
+ * - covered: a window on the current desktop and activity reaches into the
+ *   wisp's spot (zone), such as a maximized browser whose tabs run along the
+ *   top of the screen under the wisp.
+ *
+ * It reads Plasma's task model, and only looks again when the active window
+ * or one of the windows changes; nothing polls.
  */
 QtObject {
     id: watch
 
     // Off: never full screen.
     property bool enabled: true
+    // Off: never covered.
+    property bool watchCovered: false
     // The wisp's screen, in the coordinates of all screens together. Empty:
     // any screen counts.
     property rect screenGeometry
+    // Where the wisp sits, in the coordinates of all screens together: a
+    // window that overlaps it is under the wisp.
+    property rect zone
 
     readonly property bool fullScreen: enabled && activeFullScreen
+    readonly property bool covered: watchCovered && zone.width > 0
+        && windowRects.some(r => r.x < zone.x + zone.width && r.x + r.width > zone.x
+                                 && r.y < zone.y + zone.height && r.y + r.height > zone.y)
+
+    // How far maximized windows on the wisp's screen stay from its top and
+    // bottom edges, which is where panels are; -1 until one has been seen.
+    property int maximizedTop: -1
+    property int maximizedBottom: -1
 
     property bool activeFullScreen: false
+    // The shown windows on the wisp's screen, as { x, y, width, height }.
+    property var windowRects: []
 
     readonly property var watchedRoles: [TaskManager.AbstractTasksModel.IsActive,
         TaskManager.AbstractTasksModel.IsFullScreen, TaskManager.AbstractTasksModel.IsMinimized,
         TaskManager.AbstractTasksModel.ScreenGeometry]
 
     function update(): void {
+        updateFullScreen();
+        updateWindows();
+    }
+
+    function updateFullScreen(): void {
         const index = tasks.activeTask;
         if (!enabled || !index || !index.valid) {
             activeFullScreen = false;
@@ -40,6 +65,40 @@ QtObject {
         const fullScreen = tasks.data(index, TaskManager.AbstractTasksModel.IsFullScreen) === true;
         const minimized = tasks.data(index, TaskManager.AbstractTasksModel.IsMinimized) === true;
         activeFullScreen = fullScreen && !minimized && onWispScreen(tasks.data(index, TaskManager.AbstractTasksModel.ScreenGeometry));
+    }
+
+    function updateWindows(): void {
+        const rects = [];
+        let top = -1;
+        let bottom = -1;
+        const count = watchCovered ? tasks.rowCount() : 0;
+        for (let row = 0; row < count; ++row) {
+            const index = tasks.index(row, 0);
+            if (tasks.data(index, TaskManager.AbstractTasksModel.IsWindow) !== true
+                    || tasks.data(index, TaskManager.AbstractTasksModel.IsMinimized) === true) {
+                continue;
+            }
+            const geometry = tasks.data(index, TaskManager.AbstractTasksModel.Geometry);
+            if (!geometry || !(geometry.width > 0) || !onWispScreen(geometry)) {
+                continue;
+            }
+            rects.push({ x: geometry.x, y: geometry.y, width: geometry.width, height: geometry.height });
+            if (tasks.data(index, TaskManager.AbstractTasksModel.IsMaximized) === true && screenGeometry.width > 0) {
+                const above = Math.max(0, geometry.y - screenGeometry.y);
+                const below = Math.max(0, screenGeometry.y + screenGeometry.height - geometry.y - geometry.height);
+                top = top < 0 ? above : Math.min(top, above);
+                bottom = bottom < 0 ? below : Math.min(bottom, below);
+            }
+        }
+        // Kept while no maximized window shows, since panels rarely move.
+        if (top >= 0) {
+            maximizedTop = top;
+            maximizedBottom = bottom;
+        }
+        const key = r => `${r.x},${r.y},${r.width},${r.height}`;
+        if (rects.map(key).join(";") !== windowRects.map(key).join(";")) {
+            windowRects = rects;
+        }
     }
 
     // Whether a window's screen (its geometry) is the wisp's.
@@ -54,13 +113,21 @@ QtObject {
     }
 
     onEnabledChanged: update()
+    onWatchCoveredChanged: update()
     onScreenGeometryChanged: update()
 
+    property TaskManager.VirtualDesktopInfo desktopInfo: TaskManager.VirtualDesktopInfo {}
+    property TaskManager.ActivityInfo activityInfo: TaskManager.ActivityInfo {}
+
+    // Only the windows on the current desktop and activity: the active
+    // window is always one of them, and the others cannot be under the wisp.
     property TaskManager.TasksModel tasks: TaskManager.TasksModel {
         groupMode: TaskManager.TasksModel.GroupDisabled
-        filterByVirtualDesktop: false
+        filterByVirtualDesktop: true
         filterByScreen: false
-        filterByActivity: false
+        filterByActivity: true
+        virtualDesktop: watch.desktopInfo.currentDesktop
+        activity: watch.activityInfo.currentActivity
 
         onActiveTaskChanged: Qt.callLater(watch.update)
         // Only the roles update() reads: not titles or moves, which change
@@ -72,5 +139,6 @@ QtObject {
         }
         onRowsInserted: Qt.callLater(watch.update)
         onRowsRemoved: Qt.callLater(watch.update)
+        onModelReset: Qt.callLater(watch.update)
     }
 }

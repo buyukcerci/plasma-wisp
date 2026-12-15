@@ -21,6 +21,13 @@ import io.github.buyukcerci.plasmawisp.private as Private
  *
  * Where it sits and how large it is follow the settings, and change while it
  * runs: the surface moves to another edge or corner and grows or shrinks.
+ *
+ * Around windows (see FullScreenWatch), it can make room: it reserves a strip
+ * along its edge, as a panel does, so maximized windows start past the
+ * capsule. That only works at the top or bottom center; a strip from a
+ * corner is not something layer-shell surfaces can reserve here. Or it can be
+ * tucked: the line moves flat against the screen edge, slims down and takes
+ * no clicks, so whatever is under it (a browser's tabs, say) can be clicked.
  */
 Window {
     id: root
@@ -39,6 +46,38 @@ Window {
     // Fades the wisp out and lets every click through, for example over a
     // full-screen window.
     property bool hidden: false
+    // Reserves a strip along the edge so maximized windows start past the
+    // capsule, as a panel does. Only at the top or bottom center.
+    property bool makeRoom: false
+    // Tucked out of the way of a window under it (see Wisp.tucked).
+    property bool tucked: false
+    // How far panels keep windows from the top and bottom screen edges, for
+    // where the wisp sits on screen (zone).
+    property int topInset: 0
+    property int bottomInset: 0
+
+    readonly property bool canMakeRoom: position === WispWindow.TopCenter || position === WispWindow.BottomCenter
+    // The strip reserved for the capsule, from the screen edge.
+    readonly property int reservedSize: makeRoom && canMakeRoom
+        ? edgeOffset + Math.ceil(40 * sizeScale) + 6 : 0
+
+    // Where the capsule sits on screen, in the coordinates of all screens
+    // together, with a little room round it: windows that reach into it are
+    // under the wisp.
+    readonly property rect zone: {
+        const g = screenGeometry;
+        if (g.width <= 0) {
+            return Qt.rect(0, 0, 0, 0);
+        }
+        const s = sizeScale;
+        const w = Math.ceil(380 * s) + 16;
+        const h = edgeOffset + Math.ceil(40 * s) + 6;
+        const x = atLeft ? g.x + sideMargin - 8
+            : atRight ? g.x + g.width - sideMargin - w + 8
+            : g.x + (g.width - w) / 2;
+        const y = atBottom ? g.y + g.height - bottomInset - h : g.y + topInset;
+        return Qt.rect(x, y, w, h);
+    }
 
     // The screen the wisp is on, in the coordinates of all screens together.
     readonly property rect screenGeometry: root.screen
@@ -91,8 +130,9 @@ Window {
         return LayerShell.Window.AnchorTop;
     }
     LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
-    // 0: sit below a top panel instead of over it, and push nothing aside.
-    LayerShell.Window.exclusionZone: 0
+    // 0: sit below a top panel instead of over it, and push nothing aside;
+    // when making room, keep maximized windows clear of the capsule.
+    LayerShell.Window.exclusionZone: root.reservedSize
 
     Component.onCompleted: root.show()
 
@@ -116,10 +156,16 @@ Window {
             id: wisp
 
             readonly property real side: root.sideMargin / stage.scale
+            // Tucked as the line, it lies flat against the screen edge.
+            property real gap: root.tucked && !capsuleShown ? 0 : root.edgeOffset
+            Behavior on gap {
+                NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
+            }
 
             alignment: root.atLeft ? Qt.AlignLeft : root.atRight ? Qt.AlignRight : Qt.AlignHCenter
             growUp: root.atBottom
-            edgeGap: root.edgeOffset / stage.scale
+            tucked: root.tucked
+            edgeGap: gap / stage.scale
             x: root.atLeft ? side : root.atRight ? stage.width - side - width : (stage.width - width) / 2
             y: root.atBottom ? stage.height - edgeGap - height : edgeGap
         }

@@ -46,6 +46,10 @@ import QtQuick.Effects
  * light; see WispTone.qml).
  *
  * Right-clicking it asks for the settings (configureRequested()).
+ *
+ * Tucked (a window lies under it, such as a browser's tabs): it stays the
+ * line, even with music or jobs, and the line takes no clicks, so they reach
+ * the window. A notification's summary still shows for its few seconds.
  */
 Item {
     id: wisp
@@ -69,6 +73,8 @@ Item {
     // area reaches to the edge, so the wisp is easy to hit with the pointer
     // pushed against the edge.
     property real edgeGap: y
+    // Out of the way of a window under it: the line only, taking no clicks.
+    property bool tucked: false
 
     // The idle line's length and thickness. Hovering widens it a little.
     property real lineLength: 160
@@ -113,22 +119,23 @@ Item {
     readonly property bool active: mediaActive || jobsActive
     readonly property bool noticeShown: notice !== null
     // Whether the capsule shows (and not the line).
-    readonly property bool capsuleShown: active || noticeShown
+    readonly property bool capsuleShown: (active && !tucked) || noticeShown
     // The newest job.
     readonly property var job: jobsActive ? activities[0] : null
 
     // Whether the idle line shows, and whether the wisp takes the pointer at
     // all: a hidden line takes no clicks, so they go to the windows below.
-    // A notification still shows the line for the length of its glow.
-    readonly property bool lineShown: !idleLineHidden || pulseAnimation.running
-    readonly property bool takesInput: capsuleShown || !idleLineHidden
+    // A notification still shows the line for the length of its glow, and
+    // music or jobs while tucked. Tucked, the line takes no clicks.
+    readonly property bool lineShown: !idleLineHidden || pulseAnimation.running || (tucked && active)
+    readonly property bool takesInput: capsuleShown || (!idleLineHidden && !tucked)
 
     readonly property bool hovered: hoverHandler.hovered
-    readonly property bool expanded: hovered && active && !noticeShown
+    readonly property bool expanded: hovered && active && !noticeShown && !tucked
 
     // What the capsule shows: "line", "media", "job" or "both" (music with a
     // job chip); expanded: "media", "job" or "list".
-    readonly property string collapsedMode: !active ? "line" : !jobsActive ? "media" : !mediaActive ? "job" : "both"
+    readonly property string collapsedMode: !active || tucked ? "line" : !jobsActive ? "media" : !mediaActive ? "job" : "both"
     readonly property string expandedMode: !jobsActive ? "media" : (!mediaActive && activities.length === 1) ? "job" : "list"
 
     // How far all running jobs are together, 0 to 1 (an average, as in
@@ -209,7 +216,7 @@ Item {
         if (noticeShown) {
             return 380;
         }
-        if (!active) {
+        if (!active || tucked) {
             return hovered ? Math.round(lineLength * 1.375) : lineLength;
         }
         if (!expanded) {
@@ -221,7 +228,7 @@ Item {
         if (noticeShown) {
             return 52;
         }
-        if (!active) {
+        if (!active || tucked) {
             return lineThickness;
         }
         if (!expanded) {
@@ -466,7 +473,7 @@ Item {
         progress: wisp.progress
         paused: wisp.allPaused
         glow: wisp.glow
-        opacity: wisp.jobsActive && !wisp.noticeShown ? 1 : 0
+        opacity: wisp.jobsActive && !wisp.noticeShown && !wisp.tucked ? 1 : 0
         visible: opacity > 0
 
         Behavior on opacity {

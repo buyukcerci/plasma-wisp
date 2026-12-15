@@ -22,6 +22,14 @@ import org.kde.kirigami as Kirigami
  * The wisp is light or dark as the settings say: by default it follows the
  * Plasma color scheme (systemDark), so it matches the panel next to it.
  *
+ * When a window lies under the wisp, such as a maximized browser with its
+ * tabs along the top, the wisp by default steps aside: it tucks itself away
+ * as a slim line at the screen edge that takes no clicks, and comes out for a
+ * few seconds when something happens (a new track, play or pause, a job that
+ * starts or ends, a notification) or when its keyboard shortcut is pressed
+ * (peek()). Hovering it then keeps it out. It can instead make room, as a
+ * panel does, or stay over the windows as it did before (underWindow).
+ *
  * The settings (package/contents/config/main.xml) come in as the properties
  * below; the defaults are the same as the settings' own. Each change takes
  * effect right away.
@@ -41,6 +49,12 @@ QtObject {
     property int lineThickness: 4 // pixels on screen
     property bool hideIdleLine: false
     property bool hideOnFullScreen: true
+    // When a window lies under the wisp: 0 step aside, 1 make room (only at
+    // the top or bottom center; elsewhere it steps aside), 2 stay over it.
+    property int underWindow: 0
+    // The part of the screen free of panels, relative to the screen, when
+    // known (the desktop's own); else it is learned from maximized windows.
+    property rect availableScreenRect
 
     // Look.
     // 0: follow the color scheme (systemDark), 1: light, 2: dark.
@@ -64,6 +78,65 @@ QtObject {
 
     // The wisp was right-clicked: open the settings.
     signal configureRequested()
+
+    // Brings the tucked wisp out for a few seconds; again puts it back.
+    function peek(): void {
+        if (peekTimer.running) {
+            peekTimer.stop();
+        } else {
+            showBriefly();
+        }
+    }
+
+    // Out for a few seconds, if tucked away: something happened. Only while
+    // a window is under the wisp, since a running Timer also wakes the
+    // window's render loop.
+    function showBriefly(): void {
+        if (window.wisp.hovered || !stepsAside || !fullScreenWatch.covered) {
+            return;
+        }
+        peekTimer.interval = 4000;
+        peekTimer.restart();
+    }
+
+    readonly property bool makesRoom: underWindow === 1 && window.canMakeRoom
+    readonly property bool stepsAside: underWindow === 0 || (underWindow === 1 && !window.canMakeRoom)
+    // Out for a while though a window lies under it, or held out by the
+    // pointer.
+    readonly property bool peeking: peekTimer.running || window.wisp.hovered
+    readonly property bool tucked: stepsAside && fullScreenWatch.covered && !peeking
+
+    property Timer peekTimer: Timer {}
+
+    // Once the pointer leaves the wisp it has brought out, it goes back soon.
+    property Connections hoverConnections: Connections {
+        target: controller.window.wisp
+        function onHoveredChanged(): void {
+            if (!controller.window.wisp.hovered && controller.stepsAside && controller.fullScreenWatch.covered) {
+                controller.peekTimer.interval = 1500;
+                controller.peekTimer.restart();
+            }
+        }
+    }
+
+    // What counts as news for the tucked wisp.
+    readonly property string mediaNews: mediaShown ? `${media.title}\n${media.artist}\n${media.playing}` : ""
+    onMediaNewsChanged: {
+        if (mediaNews.length > 0) {
+            showBriefly();
+        }
+    }
+    property int runningCount: 0
+    property int endedCount: 0
+    onActivitiesChanged: {
+        const running = activities.filter(item => !item.ended).length;
+        const ended = activities.length - running;
+        if (running > runningCount || ended > endedCount) {
+            showBriefly();
+        }
+        runningCount = running;
+        endedCount = ended;
+    }
 
     readonly property real sizeScale: Math.max(0.5, Math.min(2, sizePercent / 100))
     readonly property bool mediaShown: showMedia && controller.media.active
@@ -157,8 +230,18 @@ QtObject {
 
     property FullScreenWatch fullScreenWatch: FullScreenWatch {
         enabled: controller.hideOnFullScreen
+        watchCovered: controller.stepsAside
         screenGeometry: controller.window.screenGeometry
+        zone: controller.window.zone
     }
+
+    // How far panels keep windows from the screen's top and bottom edges.
+    readonly property bool knowsAvailableArea: availableScreenRect.width > 0 && availableScreenRect.height > 0
+    readonly property int topInset: knowsAvailableArea ? Math.max(0, availableScreenRect.y)
+        : Math.max(0, fullScreenWatch.maximizedTop)
+    readonly property int bottomInset: knowsAvailableArea
+        ? Math.max(0, window.screenGeometry.height - availableScreenRect.y - availableScreenRect.height)
+        : Math.max(0, fullScreenWatch.maximizedBottom)
 
     property Kirigami.ImageColors artColors: Kirigami.ImageColors {
         source: controller.window.wisp.coverItem
@@ -170,10 +253,16 @@ QtObject {
         edgeOffset: Math.max(0, controller.edgeOffset)
         sizeScale: controller.sizeScale
         hidden: controller.fullScreenWatch.fullScreen
+        makeRoom: controller.makesRoom
+        tucked: controller.tucked
+        topInset: controller.topInset
+        bottomInset: controller.bottomInset
 
         // The line's sizes are on-screen pixels, whatever the wisp's size.
         wisp.lineLength: Math.max(8, controller.lineLength) / controller.sizeScale
-        wisp.lineThickness: Math.max(1, controller.lineThickness) / controller.sizeScale
+        // Tucked, the line is slim, flat against the edge.
+        wisp.lineThickness: (controller.tucked ? Math.min(2, Math.max(1, controller.lineThickness))
+                                               : Math.max(1, controller.lineThickness)) / controller.sizeScale
         wisp.idleLineHidden: controller.hideIdleLine
         wisp.glow: Math.max(0, Math.min(150, controller.glowPercent)) / 100
         wisp.accentColor: controller.accentColor

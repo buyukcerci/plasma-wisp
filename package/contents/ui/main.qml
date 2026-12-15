@@ -19,6 +19,9 @@ import org.kde.plasma.plasmoid
  *   shows its icon, so it can still be found, moved and removed.
  * - In a panel or the system tray it is marked hidden, which Plasma honours
  *   outside edit mode (the tray lists it under its hidden items).
+ *
+ * Its keyboard shortcut (Configure > Keyboard Shortcuts) brings the wisp out
+ * for a few seconds while a window has it tucked away.
  */
 PlasmoidItem {
     id: root
@@ -27,6 +30,8 @@ PlasmoidItem {
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     Plasmoid.status: PlasmaCore.Types.HiddenStatus
+    // The shortcut peeks at the wisp; there is no popup to open.
+    activationTogglesExpanded: false
 
     preferredRepresentation: Plasmoid.formFactor === PlasmaCore.Types.Planar
         ? fullRepresentation
@@ -51,8 +56,17 @@ PlasmoidItem {
         }
     }
 
+    Connections {
+        target: Plasmoid
+        function onActivated(): void {
+            controller.peek();
+        }
+    }
+
     // The wisp follows the settings as they change (config/main.xml).
     WispController {
+        id: controller
+
         systemAccent: Kirigami.Theme.highlightColor
         // The Plasma color scheme (as the Plasma style shows it) is dark
         // when its background is.
@@ -66,6 +80,10 @@ PlasmoidItem {
         hideIdleLine: Plasmoid.configuration.hideIdleLine
         hideOnFullScreen: Plasmoid.configuration.hideOnFullScreen
         colorMode: Plasmoid.configuration.colorMode
+        underWindow: Plasmoid.configuration.underWindow
+        // The desktop knows where the panels are; from a panel it is learned.
+        availableScreenRect: Plasmoid.formFactor === PlasmaCore.Types.Planar
+            ? (Plasmoid.containment?.availableScreenRect ?? Qt.rect(0, 0, 0, 0)) : Qt.rect(0, 0, 0, 0)
         glowPercent: Plasmoid.configuration.glowPercent
         accentSource: Plasmoid.configuration.accentSource
         customAccent: Plasmoid.configuration.customAccent
