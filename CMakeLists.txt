@@ -30,4 +30,7 @@ add_subdirectory(src)
 
 plasma_install_package(package io.github.buyukcerci.plasmawisp)
 
+install(FILES icons/io.github.buyukcerci.plasmawisp.svg
+    DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)
+
 feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)

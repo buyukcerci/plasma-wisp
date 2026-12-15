@@ -94,9 +94,24 @@ systemctl --user restart plasma-plasmashell.service
 3. A thin line of light appears at the top center of the screen. Hover it to
    see it widen; clicks next to it go to the window underneath.
 
-The widget's own icon only hosts the wisp; it can sit anywhere. For now the
-wisp appears on the primary screen only, and each added widget opens its own
-wisp, so add it once.
+The widget itself only hosts the wisp, so it stays out of sight: on the
+desktop it draws nothing, and in a panel or the system tray it is hidden. To
+move or remove it, enter edit mode (right-click the desktop, **Enter Edit
+Mode**), where its icon shows again.
+
+For now the wisp appears on the primary screen only, and each added widget
+opens its own wisp, so add it once.
+
+### Update
+
+After pulling new changes, rebuild, reinstall and restart the shell:
+
+```sh
+git pull
+cmake --build build
+sudo cmake --install build
+systemctl --user restart plasma-plasmashell.service
+```
 
 To try it without adding it to your desktop, run it in its own window with
 `plasmoidviewer` (from the `plasma-sdk` package):

@@ -9,7 +9,7 @@
         "Category": "System Information",
         "Description": "A floating wisp of light at the top of the screen that shows background activity",
         "EnabledByDefault": true,
-        "Icon": "notifications",
+        "Icon": "io.github.buyukcerci.plasmawisp",
         "Id": "io.github.buyukcerci.plasmawisp",
         "License": "GPL-2.0-or-later",
         "Name": "Plasma Wisp",
