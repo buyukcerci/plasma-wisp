@@ -51,6 +51,12 @@
     </entry>
 
     <!-- Look -->
+    <entry name="colorMode" type="Int">
+      <label>Light or dark look: 0 follows the Plasma color scheme, 1 light, 2 dark</label>
+      <default>0</default>
+      <min>0</min>
+      <max>2</max>
+    </entry>
     <entry name="glowPercent" type="Int">
       <label>Strength of the glow, in percent (0 is off)</label>
       <default>100</default>

@@ -54,6 +54,9 @@ PlasmoidItem {
     // The wisp follows the settings as they change (config/main.xml).
     WispController {
         systemAccent: Kirigami.Theme.highlightColor
+        // The Plasma color scheme (as the Plasma style shows it) is dark
+        // when its background is.
+        systemDark: Kirigami.Theme.backgroundColor.hslLightness < 0.5
 
         position: Plasmoid.configuration.position
         edgeOffset: Plasmoid.configuration.edgeOffset
@@ -62,6 +65,7 @@ PlasmoidItem {
         lineThickness: Plasmoid.configuration.lineThickness
         hideIdleLine: Plasmoid.configuration.hideIdleLine
         hideOnFullScreen: Plasmoid.configuration.hideOnFullScreen
+        colorMode: Plasmoid.configuration.colorMode
         glowPercent: Plasmoid.configuration.glowPercent
         accentSource: Plasmoid.configuration.accentSource
         customAccent: Plasmoid.configuration.customAccent

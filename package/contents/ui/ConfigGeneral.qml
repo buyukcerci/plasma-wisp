@@ -26,6 +26,7 @@ KCM.SimpleKCM {
     property alias cfg_lineThickness: lineThicknessBox.value
     property alias cfg_hideIdleLine: hideIdleLineBox.checked
     property alias cfg_hideOnFullScreen: hideOnFullScreenBox.checked
+    property int cfg_colorMode
     property int cfg_glowPercent
     property int cfg_accentSource
     property color cfg_customAccent
@@ -124,6 +125,13 @@ KCM.SimpleKCM {
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: qsTr("Look")
+        }
+
+        QQC2.ComboBox {
+            Kirigami.FormData.label: qsTr("Theme:")
+            model: [qsTr("Automatic (follow the color scheme)"), qsTr("Light"), qsTr("Dark")]
+            currentIndex: page.cfg_colorMode
+            onActivated: index => page.cfg_colorMode = index
         }
 
         RowLayout {

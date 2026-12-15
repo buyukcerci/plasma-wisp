@@ -19,6 +19,9 @@ import org.kde.kirigami as Kirigami
  * a color. The settings can pin it to the system accent or a color of
  * their own.
  *
+ * The wisp is light or dark as the settings say: by default it follows the
+ * Plasma color scheme (systemDark), so it matches the panel next to it.
+ *
  * The settings (package/contents/config/main.xml) come in as the properties
  * below; the defaults are the same as the settings' own. Each change takes
  * effect right away.
@@ -27,6 +30,8 @@ QtObject {
     id: controller
 
     property color systemAccent: "#3daee9"
+    // Whether the Plasma color scheme is dark.
+    property bool systemDark: true
 
     // Placement and size.
     property int position: WispWindow.TopCenter
@@ -38,6 +43,8 @@ QtObject {
     property bool hideOnFullScreen: true
 
     // Look.
+    // 0: follow the color scheme (systemDark), 1: light, 2: dark.
+    property int colorMode: 0
     property int glowPercent: 100 // 0 (off) to 150
     // 0: from the cover art, 1: the system accent, 2: customAccent.
     property int accentSource: 0
@@ -60,6 +67,8 @@ QtObject {
 
     readonly property real sizeScale: Math.max(0.5, Math.min(2, sizePercent / 100))
     readonly property bool mediaShown: showMedia && controller.media.active
+
+    readonly property bool dark: colorMode === 2 || (colorMode !== 1 && systemDark)
 
     readonly property color accentColor: {
         if (accentSource === 2) {
@@ -168,6 +177,7 @@ QtObject {
         wisp.idleLineHidden: controller.hideIdleLine
         wisp.glow: Math.max(0, Math.min(150, controller.glowPercent)) / 100
         wisp.accentColor: controller.accentColor
+        wisp.dark: controller.dark
         wisp.mediaActive: controller.mediaShown
         wisp.mediaPlaying: controller.media.playing
         wisp.mediaTitle: controller.media.title
