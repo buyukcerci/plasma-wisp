@@ -24,14 +24,14 @@ Interaction:
 - **Click:** raises the window that owns the activity, if there is one;
   otherwise opens a detail view.
 
-## Planned activity sources
+## Activity sources
 
 | Source | What it shows |
 | --- | --- |
 | MPRIS | Now playing, play/pause, next/previous |
-| KJob (JobViewServer) | File copies and other KDE job progress |
-| Unity LauncherEntry | App progress and badge counts (e.g. downloads) |
-| Notifications | Timers, alarms, short alerts |
+| KDE jobs (Plasma's notification model) | File copies and other KDE job progress, with pause and cancel |
+| Unity LauncherEntry | App progress, such as a browser's downloads |
+| Notifications | A short glow when a notification pops up |
 | Task manager | Mapping an activity to its window and raising it |
 
 ## Status
@@ -50,10 +50,33 @@ windows below.
   one whose title shows the track, or else the last one seen showing it.
   The accent color comes from the cover art. When the music stops, the
   capsule turns back into the line.
+- **File copies and other KDE jobs:** a copy or move in Dolphin (any job
+  that Plasma's Notifications widget shows) turns the line into a capsule
+  with the job and its percent, and a trail of light runs around the edge
+  as far as the job has come. Hovering shows the amounts, the speed, the
+  time left, and pause and cancel where the job allows them. Clicking opens
+  the folder the files go to. A finished job shows "Done" with a full trail
+  for a few seconds; a cancelled one just goes.
+- **Downloads:** apps that report progress the way Plasma's task manager
+  shows it on their button (the Unity Launcher API), such as Chromium-based
+  browsers, show as "Downloading" with their progress. Clicking raises the
+  app's window.
+- **Several at once:** with music and a job, the music capsule carries a
+  small chip with the newest job's percent, and the trail shows the jobs'
+  progress. Hovering lists everything, three rows at most.
+- **Notifications:** a notification that pops up makes the wisp glow and
+  breathe twice. It follows the Notifications widget's own popup rules, so
+  Do Not Disturb (critical ones still glow), blocked apps and low-priority
+  settings are respected. The wisp never shows the notification's text.
 
 The player shown is the one Plasma's Media Player widget picks when set to
 choose automatically: the one playing, or else the one that played last.
-File copies, downloads and notifications are not connected yet.
+The trail, the bar meter and the glow only animate while something changes:
+a paused job, a steady download or a resting line draw nothing new.
+
+Jobs and notifications are read from Plasma's notification server, which
+runs in the shell with the Notifications widget (in the system tray). With
+that widget removed, the wisp shows neither.
 
 - [docs/feasibility.md](docs/feasibility.md): feasibility study of the
   floating (non-panel) indicator on Plasma 6 Wayland and the proposed
@@ -70,8 +93,8 @@ File copies, downloads and notifications are not connected yet.
 - Extra CMake Modules (ECM) and libplasma 6 development files
 - Qt 6.6 or newer: Qt Declarative (Quick, QML) development files
 - At runtime: layer-shell-qt (QML module `org.kde.layershell`), Kirigami,
-  and Plasma's own MPRIS and task models (part of plasma-workspace, which
-  every Plasma desktop has)
+  and Plasma's own MPRIS, task and notification models (part of
+  plasma-workspace, which every Plasma desktop has)
 
 Package names differ between distributions. For example:
 
@@ -111,6 +134,14 @@ systemctl --user restart plasma-plasmashell.service
 4. Play something (in Elisa, Spotify, or a video in the browser). The line
    turns into the music capsule; hover it for the controls, click it to
    bring the player forward.
+5. Copy a large file or folder in Dolphin. A trail of light runs around the
+   capsule; hover it for the speed, the time left, pause and cancel.
+6. Download something in the browser. It shows as "Downloading".
+7. Send a test notification; the wisp glows briefly:
+
+   ```sh
+   notify-send "Test" "Hello"
+   ```
 
 The widget itself only hosts the wisp, so it stays out of sight: on the
 desktop it draws nothing, and in a panel or the system tray it is hidden. To
