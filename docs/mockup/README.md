@@ -8,8 +8,10 @@ system font when offline).
 What it shows:
 
 - **Idle:** a thin, still line of light at the top center. Nothing animates.
-- **Music playing:** the line curls into a glowing capsule with the title and
-  play/pause.
+- **Music playing:** the line grows into a capsule of dark glass with the
+  title and play/pause. The line stays on as a bright seam along the
+  capsule's top edge, the glass is tinted by its light, and the glow spreads
+  evenly round the capsule, so it floats like the line.
 - **File copy:** a trail of light travels around the capsule's edge as the
   copy progresses.
 - **Music and copy:** two activities at once; hovering lists both.

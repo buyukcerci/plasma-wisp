@@ -70,8 +70,8 @@ input[type=range]{width:100%;accent-color:#3daee9}
   <div id="hover-zone" style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); padding: 10px 24px 16px; z-index: 4">
     <div class="halo" data-if="notify" data-style="haloStyle"></div>
     <div data-style="wispStyle">
-      <div data-style="lineStyle"></div>
       <div data-style="bodyStyle"></div>
+      <div data-style="lineStyle"></div>
       <svg data-if="showTrail" data-filter-hex aria-hidden="true" width="100%" height="100%" style="position: absolute; inset: 0; overflow: visible; pointer-events: none">
         <rect x="1.5" y="1.5" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="2" data-style="trackStyle"></rect>
         <rect x="1.5" y="1.5" fill="none" data-stroke-hex stroke-width="2" stroke-linecap="round" pathLength="100" data-style="trailStyle"></rect>
@@ -209,7 +209,7 @@ input[type=range]{width:100%;accent-color:#3daee9}
   ];
   var SCENARIOS = [
     { id: 'idle', name: 'Idle', desc: 'A thin, still line of light. Nothing animates.' },
-    { id: 'media', name: 'Music playing', desc: 'Title and play/pause in a glowing capsule.' },
+    { id: 'media', name: 'Music playing', desc: 'Title and play/pause in a capsule lit by the line.' },
     { id: 'copy', name: 'File copy', desc: 'A light trail travels the edge with progress.' },
     { id: 'both', name: 'Music and copy', desc: 'Two jobs at once; hover shows them as a list.' }
   ];
@@ -285,7 +285,9 @@ input[type=range]{width:100%;accent-color:#3daee9}
     var ease = 'width .55s cubic-bezier(.22,1.25,.36,1), height .42s cubic-bezier(.22,1.15,.36,1) .06s';
     var glow = line
       ? (s.hover ? '0 0 14px ' + A(0.85) + ', 0 0 38px ' + A(0.4) : '0 0 10px ' + A(0.6) + ', 0 0 28px ' + A(0.25))
-      : '0 0 0 1px ' + A(0.35) + ', 0 8px 30px ' + A(0.22) + ', 0 0 16px ' + A(0.2);
+      : '0 0 18px ' + A(0.34) + ', 0 0 40px ' + A(0.16);
+    // The capsule's glass, tinted by the light near the seam.
+    var tint = 'rgba(' + rgb.map(function (c, i) { return Math.round([11, 13, 19][i] * 0.8 + c * 0.2); }).join(',') + ',0.96)';
     var p = Math.max(0.01, s.progress);
     var art = function (sz, rad) { return 'width:' + sz + 'px; height:' + sz + 'px; flex:none; border-radius:' + rad + 'px; background:' + hex + '; display:flex; align-items:center; justify-content:center; box-shadow:0 0 14px ' + A(0.35); };
     var reasons = [];
@@ -313,10 +315,12 @@ input[type=range]{width:100%;accent-color:#3daee9}
       bar: 'display:block; width:3px; height:14px; border-radius:2px; background:' + hex + '; transform-origin:bottom',
       art26: art(26, 8), art44: art(44, 11), art56: art(56, 12),
       iconBox: 'width:40px; height:40px; flex:none; border-radius:12px; background:' + A(0.12) + '; display:flex; align-items:center; justify-content:center',
-      fill4: 'width:' + s.progress + '%; height:4px; border-radius:2px; background:' + hex + '; box-shadow:0 0 8px ' + A(0.6) + '; transition:width .25s linear',
+      fill4: 'width:' + s.progress + '%; height:4px; border-radius:2px; background:linear-gradient(90deg, ' + A(0.35) + ', ' + hex + ' 75%, #ffffff); box-shadow:0 0 8px ' + A(0.6) + '; transition:width .25s linear',
       wispStyle: 'position:relative; overflow:hidden; width:' + w + 'px; height:' + h + 'px; border-radius:' + r + 'px; box-shadow:' + glow + '; transition:' + ease + ', border-radius .42s ease, box-shadow .4s ease',
-      lineStyle: 'position:absolute; inset:0; border-radius:inherit; background:linear-gradient(90deg, rgba(255,255,255,0), ' + hex + ' 28%, #ffffff 50%, ' + hex + ' 72%, rgba(255,255,255,0)); opacity:' + (line ? (s.hover ? 1 : 0.8) : 0) + '; transition:opacity .3s ease',
-      bodyStyle: 'position:absolute; inset:0; border-radius:inherit; background:rgba(11,13,19,0.95); border:1px solid ' + A(0.3) + '; opacity:' + (line ? 0 : 1) + '; transition:opacity .35s ease ' + (line ? '0s' : '.08s'),
+      // The line never fades away: on the capsule it narrows and thins into a
+      // bright seam along the top edge.
+      lineStyle: 'position:absolute; top:0; left:' + (line ? 0 : 20) + '%; right:' + (line ? 0 : 20) + '%; height:' + (line ? h + 'px' : '2px') + '; border-radius:2px; background:linear-gradient(90deg, rgba(255,255,255,0), ' + hex + ' 28%, #ffffff 50%, ' + hex + ' 72%, rgba(255,255,255,0)); box-shadow:0 0 8px ' + A(0.7) + '; opacity:' + (line ? (s.hover ? 1 : 0.8) : (copy && !notify ? 0.5 : 1)) + '; transition:opacity .3s ease, left .48s ease-out, right .48s ease-out, height .48s ease-out',
+      bodyStyle: 'position:absolute; inset:0; border-radius:inherit; background:linear-gradient(180deg, ' + tint + ', rgba(11,13,19,0.96) 60%); border:1px solid ' + A(0.22) + '; border-top-color:' + A(0.8) + '; border-bottom-color:' + A(0.12) + '; opacity:' + (line ? 0 : 1) + '; transition:opacity .35s ease ' + (line ? '0s' : '.08s'),
       haloStyle: 'position:absolute; top:5px; left:50%; margin-left:-' + ((w + 10) / 2) + 'px; width:' + (w + 10) + 'px; height:' + (h + 10) + 'px; border-radius:' + (r + 5) + 'px; box-shadow:0 0 0 1px ' + A(0.6) + ', 0 0 26px ' + A(0.55) + '; opacity:0; pointer-events:none',
       trackStyle: 'width:' + (w - 3) + 'px; height:' + (h - 3) + 'px; rx:' + (r - 1.5) + 'px; transition:' + ease + ', rx .42s ease',
       trailStyle: 'width:' + (w - 3) + 'px; height:' + (h - 3) + 'px; rx:' + (r - 1.5) + 'px; stroke-dasharray:' + p + ' 100; transition:' + ease + ', rx .42s ease, stroke-dasharray .2s linear',

@@ -8,7 +8,10 @@ wisp of light:
 
 - **Idle:** a thin, softly glowing line at the top edge. No animation runs
   while idle, so it costs no GPU time.
-- **Active:** the line curls into a glowing capsule with soft edges.
+- **Active:** the line grows into a capsule of dark glass. The line itself
+  stays on as a bright seam along the capsule's edge by the screen edge,
+  tints the glass near it, and the glow spreads evenly round the capsule,
+  so the capsule floats in the same light as the line.
 - **Progress:** a trail of light travels around the capsule's edge as far as
   the task has progressed.
 - **Color:** taken from the playing track's cover art or the system accent
@@ -42,7 +45,7 @@ windows below.
 
 - **Idle:** a thin, glowing line in the system accent color that widens a
   little on hover. Nothing animates.
-- **Music (MPRIS):** when a player plays or is paused, the line curls into a
+- **Music (MPRIS):** when a player plays or is paused, the line grows into a
   capsule with the cover, the title, a small bar meter and play/pause.
   Hovering expands it with the artist, the player, the track's progress and
   previous/next. Clicking the capsule brings the player's window to the
