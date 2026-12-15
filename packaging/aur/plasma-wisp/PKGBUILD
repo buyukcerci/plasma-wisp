@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2026 Plasma Wisp contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# DRAFT. Before submitting to the AUR:
+#   1. the repository must be public and a v0.1.0 tag must exist,
+#   2. fill in the Maintainer line,
+#   3. replace sha256sums with the real checksum (run `updpkgsums`),
+#   4. regenerate .SRCINFO (`makepkg --printsrcinfo > .SRCINFO`).
+#
+# Maintainer: NAME <EMAIL>
+
+pkgname=plasma-wisp
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='A floating wisp of light at the top of the screen that shows background activity (KDE Plasma 6 widget)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/buyukcerci/plasma-wisp'
+license=('GPL-2.0-or-later')
+depends=(
+  'gcc-libs'
+  'glibc'
+  'kcmutils'
+  'kdeclarative'
+  'kirigami'
+  'layer-shell-qt'
+  'libplasma'
+  'plasma-workspace'
+  'qt6-base'
+  'qt6-declarative'
+)
+makedepends=(
+  'cmake'
+  'extra-cmake-modules'
+)
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cmake -B build -S "$pkgname-$pkgver" \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_BUILD_TYPE=None \
+    -DBUILD_TESTING=OFF \
+    -Wno-dev
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

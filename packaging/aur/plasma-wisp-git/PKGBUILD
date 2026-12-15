@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: 2026 Plasma Wisp contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# DRAFT. Builds the newest commit on main. Before submitting to the AUR:
+#   1. the repository must be public,
+#   2. fill in the Maintainer line,
+#   3. regenerate .SRCINFO (`makepkg --printsrcinfo > .SRCINFO`).
+#
+# Maintainer: NAME <EMAIL>
+
+pkgname=plasma-wisp-git
+_pkgname=plasma-wisp
+pkgver=0.1.0.r0.g0000000
+pkgrel=1
+pkgdesc='A floating wisp of light at the top of the screen that shows background activity (KDE Plasma 6 widget, development version)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/buyukcerci/plasma-wisp'
+license=('GPL-2.0-or-later')
+depends=(
+  'gcc-libs'
+  'glibc'
+  'kcmutils'
+  'kdeclarative'
+  'kirigami'
+  'layer-shell-qt'
+  'libplasma'
+  'plasma-workspace'
+  'qt6-base'
+  'qt6-declarative'
+)
+makedepends=(
+  'cmake'
+  'extra-cmake-modules'
+  'git'
+)
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+source=("$_pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$_pkgname"
+  # With release tags (v0.1.0, ...) this gives 0.1.0.r12.gabc1234.
+  # Before the first tag, it falls back to the version in CMakeLists.txt.
+  if git describe --long --tags --match 'v*' >/dev/null 2>&1; then
+    git describe --long --tags --match 'v*' --abbrev=7 \
+      | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+  else
+    printf '%s.r%s.g%s' \
+      "$(sed -n 's/^project(plasma-wisp VERSION \([0-9.]*\)).*/\1/p' CMakeLists.txt)" \
+      "$(git rev-list --count HEAD)" \
+      "$(git rev-parse --short=7 HEAD)"
+  fi
+}
+
+build() {
+  cmake -B build -S "$_pkgname" \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_BUILD_TYPE=None \
+    -DBUILD_TESTING=OFF \
+    -Wno-dev
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

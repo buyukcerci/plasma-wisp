@@ -1,0 +1,24 @@
+pkgbase = plasma-wisp
+	pkgdesc = A floating wisp of light at the top of the screen that shows background activity (KDE Plasma 6 widget)
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/buyukcerci/plasma-wisp
+	arch = x86_64
+	arch = aarch64
+	license = GPL-2.0-or-later
+	makedepends = cmake
+	makedepends = extra-cmake-modules
+	depends = gcc-libs
+	depends = glibc
+	depends = kcmutils
+	depends = kdeclarative
+	depends = kirigami
+	depends = layer-shell-qt
+	depends = libplasma
+	depends = plasma-workspace
+	depends = qt6-base
+	depends = qt6-declarative
+	source = plasma-wisp-0.1.0.tar.gz::https://github.com/buyukcerci/plasma-wisp/archive/refs/tags/v0.1.0.tar.gz
+	sha256sums = SKIP
+
+pkgname = plasma-wisp
