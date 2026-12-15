@@ -12,7 +12,7 @@ import org.kde.kirigami as Kirigami
  * what its buttons do, and its accent color. The sources are the music
  * (MediaSource), KDE jobs such as file copies (JobSource), the progress apps
  * report such as a browser's downloads (AppProgressSource), and new
- * notifications (NotificationPulse).
+ * notifications (NotificationPulse), which glow and show a short summary.
  *
  * The accent is taken from the playing track's cover art, or is the system
  * accent when there is no music, no cover, or the cover is too grey to give
@@ -48,6 +48,10 @@ QtObject {
     property bool showJobs: true
     property bool showDownloads: true
     property bool notificationGlow: true
+    // A notification's icon, title and the start of its text in the capsule,
+    // for this many seconds.
+    property bool notificationSummary: true
+    property int notificationSeconds: 5
     // Seconds before paused music goes back to the line; 0: never.
     property int pauseHideDelay: 120
 
@@ -125,8 +129,21 @@ QtObject {
         .sort((a, b) => b.since - a.since)
 
     property NotificationPulse notificationPulse: NotificationPulse {
-        enabled: controller.notificationGlow
-        onArrived: controller.window.wisp.pulse()
+        enabled: controller.notificationGlow || controller.notificationSummary
+        onArrived: notice => {
+            if (controller.notificationGlow) {
+                controller.window.wisp.pulse();
+            }
+            if (controller.notificationSummary) {
+                controller.window.wisp.showNotice(notice);
+            }
+        }
+    }
+
+    onNotificationSummaryChanged: {
+        if (!notificationSummary) {
+            window.wisp.hideNotice();
+        }
     }
 
     property FullScreenWatch fullScreenWatch: FullScreenWatch {
@@ -163,6 +180,7 @@ QtObject {
         wisp.mediaCanPrevious: controller.media.canPrevious
         wisp.mediaCanNext: controller.media.canNext
         wisp.activities: controller.activities
+        wisp.noticeDuration: Math.max(1, Math.min(30, controller.notificationSeconds)) * 1000
     }
 
     property Connections wispConnections: Connections {
@@ -182,6 +200,9 @@ QtObject {
         }
         function onConfigureRequested(): void {
             controller.configureRequested();
+        }
+        function onNoticeActivated(notice: var): void {
+            controller.playerWindows.raiseApp(notice.desktopEntry, notice.appName);
         }
         function onCoverStatusChanged(): void {
             if (controller.window.wisp.coverStatus === Image.Ready) {

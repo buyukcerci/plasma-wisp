@@ -14,9 +14,9 @@ Item {
     id: icon
 
     // One of the icons the wisp uses: "play", "pause", "previous", "next"
-    // and "note" are filled shapes; "folder", "download", "close", "check"
-    // and "alert" are outlines. Set path (and filled) instead for any other
-    // shape.
+    // and "note" are filled shapes; "folder", "download", "close", "check",
+    // "alert" and "bell" are outlines. Set path (and filled) instead for any
+    // other shape.
     property string name
     property string path: {
         switch (icon.name) {
@@ -40,13 +40,15 @@ Item {
             return "M5 12.5l4.5 4.5L19 7";
         case "alert":
             return "M12 3l9.5 17h-19zM12 10v4.5M12 17.5v.01";
+        case "bell":
+            return "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0";
         default:
             return "";
         }
     }
     property color color: "#e9ecf3"
     // Filled shape, or an outline drawn with strokeWidth (in 24 x 24 units).
-    property bool filled: !["folder", "download", "close", "check", "alert"].includes(icon.name)
+    property bool filled: !["folder", "download", "close", "check", "alert", "bell"].includes(icon.name)
     property real strokeWidth: 2
 
     implicitWidth: 16

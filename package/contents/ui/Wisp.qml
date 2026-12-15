@@ -22,7 +22,13 @@ import QtQuick.Effects
  *   shows the job's details, or a list when more than one thing runs.
  *   Clicking a job opens where its files go or raises its app.
  * - Notifications: a short glow around the wisp and a shimmer across it
- *   (pulse()), then back to what it showed.
+ *   (pulse()), then back to what it showed. With showNotice(), the capsule
+ *   also shows the notification's icon, title and the start of its text for
+ *   a few seconds (noticeDuration), over whatever it showed before: the
+ *   music and jobs carry on underneath and come back after it. Hovering
+ *   keeps it up; clicking it asks to raise its app (noticeActivated()). A
+ *   notification that arrives while the capsule is open under the pointer
+ *   only glows, so it does not snatch the controls away.
  *
  * At rest nothing animates. The glows are static effects that only render
  * again while the shape changes; the only things that move for long are the
@@ -75,6 +81,11 @@ Item {
     // Jobs in progress (ActivityItems), newest first.
     property var activities: []
 
+    // The notification summary showing, from NotificationPulse, or null; and
+    // for how long one shows, in milliseconds.
+    property var notice: null
+    property int noticeDuration: 5000
+
     signal playPauseRequested()
     signal previousRequested()
     signal nextRequested()
@@ -82,9 +93,14 @@ Item {
     signal activated()
     // The wisp was right-clicked.
     signal configureRequested()
+    // The notification summary was clicked.
+    signal noticeActivated(var notice)
 
     readonly property bool jobsActive: activities.length > 0
     readonly property bool active: mediaActive || jobsActive
+    readonly property bool noticeShown: notice !== null
+    // Whether the capsule shows (and not the line).
+    readonly property bool capsuleShown: active || noticeShown
     // The newest job.
     readonly property var job: jobsActive ? activities[0] : null
 
@@ -92,10 +108,10 @@ Item {
     // all: a hidden line takes no clicks, so they go to the windows below.
     // A notification still shows the line for the length of its glow.
     readonly property bool lineShown: !idleLineHidden || pulseAnimation.running
-    readonly property bool takesInput: active || !idleLineHidden
+    readonly property bool takesInput: capsuleShown || !idleLineHidden
 
     readonly property bool hovered: hoverHandler.hovered
-    readonly property bool expanded: hovered && active
+    readonly property bool expanded: hovered && active && !noticeShown
 
     // What the capsule shows: "line", "media", "job" or "both" (music with a
     // job chip); expanded: "media", "job" or "list".
@@ -121,6 +137,43 @@ Item {
         pulseAnimation.restart();
     }
 
+    // Shows a notification's summary for noticeDuration, in place of the
+    // one showing, if any. Not while the open capsule is under the pointer.
+    function showNotice(newNotice: var): void {
+        if (expanded) {
+            return;
+        }
+        notice = newNotice;
+        if (!hovered) {
+            noticeTimer.interval = noticeDuration;
+            noticeTimer.restart();
+        }
+    }
+
+    function hideNotice(): void {
+        noticeTimer.stop();
+        notice = null;
+    }
+
+    // Hovering the summary keeps it up; it goes a little after the pointer
+    // leaves.
+    onHoveredChanged: {
+        if (!noticeShown) {
+            return;
+        }
+        if (hovered) {
+            noticeTimer.stop();
+        } else {
+            noticeTimer.interval = Math.min(noticeDuration, 2000);
+            noticeTimer.restart();
+        }
+    }
+
+    Timer {
+        id: noticeTimer
+        onTriggered: wisp.hideNotice()
+    }
+
     // The loaded cover art, for picking an accent color from it, and its
     // Image.status.
     readonly property Item coverItem: coverProbe
@@ -140,6 +193,9 @@ Item {
     }
 
     width: {
+        if (noticeShown) {
+            return 380;
+        }
         if (!active) {
             return hovered ? Math.round(lineLength * 1.375) : lineLength;
         }
@@ -149,6 +205,9 @@ Item {
         return expandedMode === "list" ? 420 : 400;
     }
     height: {
+        if (noticeShown) {
+            return 52;
+        }
         if (!active) {
             return lineThickness;
         }
@@ -206,7 +265,7 @@ Item {
         width: shape.width
         height: shape.height + 8
         radius: height / 2
-        opacity: wisp.active || !wisp.lineShown ? 0 : Math.min(1, (wisp.hovered ? 0.7 : 0.45) * wisp.glow)
+        opacity: wisp.capsuleShown || !wisp.lineShown ? 0 : Math.min(1, (wisp.hovered ? 0.7 : 0.45) * wisp.glow)
         visible: opacity > 0
 
         gradient: Gradient {
@@ -236,7 +295,7 @@ Item {
     Rectangle {
         anchors.fill: shape
         radius: shape.radius
-        opacity: wisp.active || !wisp.lineShown ? 0 : wisp.hovered ? 1 : 0.85
+        opacity: wisp.capsuleShown || !wisp.lineShown ? 0 : wisp.hovered ? 1 : 0.85
         visible: opacity > 0
 
         gradient: Gradient {
@@ -273,7 +332,7 @@ Item {
         color: Qt.rgba(11 / 255, 13 / 255, 19 / 255, 0.95)
         border.width: 1
         border.color: Qt.alpha(wisp.accentColor, 0.35)
-        opacity: wisp.active ? 1 : 0
+        opacity: wisp.capsuleShown ? 1 : 0
         visible: opacity > 0
 
         layer.enabled: wisp.glow > 0
@@ -329,7 +388,7 @@ Item {
         progress: wisp.progress
         paused: wisp.allPaused
         glow: wisp.glow
-        opacity: wisp.jobsActive ? 1 : 0
+        opacity: wisp.jobsActive && !wisp.noticeShown ? 1 : 0
         visible: opacity > 0
 
         Behavior on opacity {
@@ -337,13 +396,20 @@ Item {
         }
     }
 
-    // A click on the capsule body (outside its buttons): the music, unless
-    // the capsule shows a job alone.
+    // A click on the capsule body (outside its buttons): the notification
+    // when its summary shows, else the music, unless the capsule shows a job
+    // alone.
     MouseArea {
         anchors.fill: shape
-        enabled: wisp.active
+        enabled: wisp.capsuleShown
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: {
+            if (wisp.noticeShown) {
+                const clicked = wisp.notice;
+                wisp.hideNotice();
+                wisp.noticeActivated(clicked);
+                return;
+            }
             const showsJob = wisp.expanded ? wisp.expandedMode === "job" : wisp.collapsedMode === "job";
             if (showsJob && wisp.job) {
                 wisp.job.activateRequested();
@@ -359,7 +425,7 @@ Item {
 
         MediaCompact {
             anchors.fill: parent
-            shown: !wisp.expanded && (wisp.collapsedMode === "media" || wisp.collapsedMode === "both")
+            shown: !wisp.noticeShown && !wisp.expanded && (wisp.collapsedMode === "media" || wisp.collapsedMode === "both")
             accentColor: wisp.accentColor
             artUrl: wisp.mediaArtUrl
             title: wisp.mediaTitle
@@ -372,7 +438,7 @@ Item {
 
         JobCompact {
             anchors.fill: parent
-            shown: !wisp.expanded && wisp.collapsedMode === "job"
+            shown: !wisp.noticeShown && !wisp.expanded && wisp.collapsedMode === "job"
             accentColor: wisp.accentColor
             item: wisp.job
             others: wisp.activities.length - 1
@@ -421,6 +487,13 @@ Item {
             onPreviousRequested: wisp.previousRequested()
             onNextRequested: wisp.nextRequested()
         }
+
+        NotificationCompact {
+            anchors.fill: parent
+            shown: wisp.noticeShown
+            accentColor: wisp.accentColor
+            notice: wisp.notice
+        }
     }
 
     // The shimmer that crosses the shape when a notification arrives.
@@ -437,7 +510,7 @@ Item {
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0) }
-                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, wisp.active ? 0.16 : 0.9) }
+                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, wisp.capsuleShown ? 0.16 : 0.9) }
                 GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
             }
         }

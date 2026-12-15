@@ -7,9 +7,11 @@ import QtQuick
 
 import org.kde.notificationmanager as NotificationManager
 
+import "format.js" as Format
+
 /*
- * Tells the wisp when a notification arrives, for a short glow. Plasma shows
- * the notification itself; the wisp only glows.
+ * Tells the wisp when a notification arrives, for a short glow and a short
+ * summary in the capsule. Plasma still shows the notification itself.
  *
  * It glows for exactly the notifications that get a popup: it uses the same
  * filter as the Notifications widget's popups, so Do Not Disturb, blocked
@@ -24,14 +26,46 @@ QtObject {
     // Off: notifications are not watched.
     property bool enabled: true
 
-    // A notification popped up.
-    signal arrived()
+    // A notification popped up. notice holds what the wisp shows of it:
+    // appName, iconName (the notification's own icon, else its app's),
+    // desktopEntry, summary and body, the last two as plain text on one
+    // line.
+    signal arrived(var notice)
 
     // Notifications older than this when they show up in the model are not
     // new: they were already there when the model was made.
     readonly property int freshness: 10000
 
     readonly property bool inhibited: NotificationManager.Server.inhibited
+
+    // The last notifications announced, so that one that leaves the popups'
+    // filter and comes back (Do Not Disturb turned on and off again) is not
+    // announced twice.
+    property var announced: []
+
+    function firstTime(id: var): bool {
+        if (id === undefined || id === null) {
+            return true;
+        }
+        if (announced.includes(id)) {
+            return false;
+        }
+        announced = announced.concat([id]).slice(-50);
+        return true;
+    }
+
+    // What the wisp shows of the notification at index in model.
+    function notice(model: var, index: var): var {
+        const value = role => model.data(index, role);
+        return {
+            appName: String(value(NotificationManager.Notifications.ApplicationNameRole) || ""),
+            iconName: String(value(NotificationManager.Notifications.IconNameRole)
+                             || value(NotificationManager.Notifications.ApplicationIconNameRole) || ""),
+            desktopEntry: String(value(NotificationManager.Notifications.DesktopEntryRole) || ""),
+            summary: Format.plain(value(NotificationManager.Notifications.SummaryRole)),
+            body: Format.plain(value(NotificationManager.Notifications.BodyRole)),
+        };
+    }
 
     property NotificationManager.Settings settings: NotificationManager.Settings {}
 
@@ -63,14 +97,21 @@ QtObject {
                 return urgencies;
             }
 
+            // Several at once: the newest one.
             onRowsInserted: (parent, first, last) => {
+                let newest = null;
+                let newestTime = 0;
                 for (let row = first; row <= last; ++row) {
-                    const created = popups.data(popups.index(row, 0), NotificationManager.Notifications.CreatedRole);
+                    const index = popups.index(row, 0);
+                    const created = popups.data(index, NotificationManager.Notifications.CreatedRole);
                     const time = created ? new Date(created).getTime() : 0;
-                    if (Date.now() - time < pulse.freshness) {
-                        pulse.arrived();
-                        return;
+                    if (Date.now() - time < pulse.freshness && (newest === null || time >= newestTime)) {
+                        newest = index;
+                        newestTime = time;
                     }
+                }
+                if (newest !== null && pulse.firstTime(popups.data(newest, NotificationManager.Notifications.IdRole))) {
+                    pulse.arrived(pulse.notice(popups, newest));
                 }
             }
         }

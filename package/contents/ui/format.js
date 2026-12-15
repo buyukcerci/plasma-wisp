@@ -34,12 +34,14 @@ function remaining(seconds) {
     return qsTr("%1 h %2 min left").arg(Math.floor(minutes / 60)).arg(minutes % 60);
 }
 
-// Rich text (a job's text can hold links) as plain text.
+// Rich text (a job's text can hold links, a notification's body line
+// breaks) as plain text on one line.
 function plain(text) {
     return String(text || "")
+        .replace(/<br\s*\/?>|<\/p>/gi, " ")
         .replace(/<[^>]*>/g, "")
         .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"")
-        .replace(/&#39;/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
+        .replace(/&#39;/g, "'").replace(/&apos;/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
         .replace(/\s+/g, " ").trim();
 }
 
