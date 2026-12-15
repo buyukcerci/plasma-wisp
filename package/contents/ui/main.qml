@@ -12,7 +12,7 @@ import org.kde.plasma.plasmoid
 
 /*
  * The plasmoid only hosts the wisp. It has to live somewhere (the desktop or
- * a panel), but what people will see is a floating window at the top center
+ * a panel), but what people see is the floating WispWindow at the top center
  * of the screen, not this item.
  */
 PlasmoidItem {
@@ -40,5 +40,9 @@ PlasmoidItem {
             text: i18n("Plasma Wisp is running at the top of the screen.")
             wrapMode: Text.WordWrap
         }
+    }
+
+    WispWindow {
+        accentColor: Kirigami.Theme.highlightColor
     }
 }

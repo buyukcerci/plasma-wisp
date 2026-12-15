@@ -15,6 +15,7 @@ set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 include(KDEInstallDirs)
 include(KDECMakeSettings)
 include(KDECompilerSettings NO_POLICY_SCOPE)
+include(ECMQmlModule)
 include(ECMFindQmlModule)
 include(FeatureSummary)
 
@@ -22,7 +23,10 @@ find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS Gui Qml Quick)
 find_package(Plasma ${PLASMA_MIN_VERSION} REQUIRED)
 
 # Needed at runtime only; checked here so a missing package shows up early.
+ecm_find_qmlmodule(org.kde.layershell 1.0)
 ecm_find_qmlmodule(org.kde.kirigami)
+
+add_subdirectory(src)
 
 plasma_install_package(package io.github.buyukcerci.plasmawisp)
 

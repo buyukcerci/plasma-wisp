@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Plasma Wisp contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# Private QML module with the few things QML can't do on its own.
+ecm_add_qml_module(plasmawispprivate
+    URI "io.github.buyukcerci.plasmawisp.private"
+    GENERATE_PLUGIN_SOURCE
+    DEPENDENCIES QtQuick
+)
+
+target_sources(plasmawispprivate PRIVATE
+    inputregion.cpp
+    inputregion.h
+)
+
+target_link_libraries(plasmawispprivate PRIVATE
+    Qt::Gui
+    Qt::Qml
+)
+
+ecm_finalize_qml_module(plasmawispprivate DESTINATION ${KDE_INSTALL_QMLDIR})
