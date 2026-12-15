@@ -80,6 +80,7 @@ ContentLayer {
         }
 
         IconButton {
+            accentColor: compact.accentColor
             iconName: compact.playing ? "pause" : "play"
             text: compact.playing ? qsTr("Pause") : qsTr("Play")
             enabled: compact.canPlayPause

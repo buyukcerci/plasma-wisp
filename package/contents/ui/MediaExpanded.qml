@@ -117,20 +117,14 @@ ContentLayer {
                 font.features: { "tnum": 1 }
             }
 
-            Rectangle {
+            ProgressBar {
                 Layout.fillWidth: true
                 implicitHeight: 3
-                radius: 1.5
-                color: Qt.rgba(1, 1, 1, 0.12)
+                accentColor: expanded.accentColor
+                percent: 100 * expanded.position / Math.max(1, expanded.length)
+                animated: false
                 // Keeps the buttons on the right when there is no progress.
                 opacity: expanded.length > 0 ? 1 : 0
-
-                Rectangle {
-                    width: parent.width * Math.min(1, expanded.position / Math.max(1, expanded.length))
-                    height: parent.height
-                    radius: parent.radius
-                    color: expanded.accentColor
-                }
             }
 
             Text {
@@ -142,6 +136,7 @@ ContentLayer {
             }
 
             IconButton {
+                accentColor: expanded.accentColor
                 iconName: "previous"
                 iconSize: 13
                 text: qsTr("Previous track")
@@ -149,12 +144,14 @@ ContentLayer {
                 onClicked: expanded.previousRequested()
             }
             IconButton {
+                accentColor: expanded.accentColor
                 iconName: expanded.playing ? "pause" : "play"
                 text: expanded.playing ? qsTr("Pause") : qsTr("Play")
                 enabled: expanded.canPlayPause
                 onClicked: expanded.playPauseRequested()
             }
             IconButton {
+                accentColor: expanded.accentColor
                 iconName: "next"
                 iconSize: 13
                 text: qsTr("Next track")

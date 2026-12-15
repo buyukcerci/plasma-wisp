@@ -62,7 +62,7 @@ ContentLayer {
         Rectangle {
             anchors.fill: parent
             radius: 18
-            color: Qt.rgba(1, 1, 1, mouseArea.containsMouse ? 0.06 : 0)
+            color: Qt.alpha(list.accentColor, mouseArea.containsMouse ? 0.1 : 0)
 
             Behavior on color {
                 ColorAnimation { duration: 150 }
@@ -133,6 +133,7 @@ ContentLayer {
                 }
 
                 IconButton {
+                    accentColor: list.accentColor
                     iconName: list.mediaPlaying ? "pause" : "play"
                     text: list.mediaPlaying ? qsTr("Pause") : qsTr("Play")
                     enabled: list.mediaCanPlayPause
@@ -189,6 +190,7 @@ ContentLayer {
                         }
                         JobButtons {
                             item: jobRow.modelData
+                            accentColor: list.accentColor
                             size: 22
                         }
                     }

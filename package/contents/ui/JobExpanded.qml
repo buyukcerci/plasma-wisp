@@ -108,6 +108,7 @@ ContentLayer {
 
             JobButtons {
                 item: expanded.item
+                accentColor: expanded.accentColor
             }
         }
     }

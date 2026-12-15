@@ -13,11 +13,13 @@ Row {
 
     property var item: null
     property real size: 24
+    property color accentColor: "white"
 
     spacing: 6
     visible: (item?.canPause ?? false) || (item?.canCancel ?? false)
 
     IconButton {
+        accentColor: buttons.accentColor
         visible: buttons.item?.canPause ?? false
         size: buttons.size
         iconSize: 11
@@ -26,6 +28,7 @@ Row {
         onClicked: buttons.item?.pauseToggleRequested()
     }
     IconButton {
+        accentColor: buttons.accentColor
         visible: buttons.item?.canCancel ?? false
         size: buttons.size
         iconSize: 11
