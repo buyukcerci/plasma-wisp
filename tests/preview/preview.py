@@ -252,7 +252,10 @@ def main():
     check(hit() == (cx - 150 - 8, 0, 316, 60), f"capsule input area {hit()}")
     check(accent() == "#ff8a5b", f"accent from the cover art ({accent()})")
     check((out / "cover-grab.png").exists(), "cover probe could be grabbed for its colors")
-    check(frames_during(1000) > 10, "playing: bar meter animates")
+    playing_frames = frames_during(1000)
+    check(playing_frames > 10, "playing: bar meter animates")
+    # The meter steps 30 times a second, not once per screen refresh.
+    check(playing_frames <= 36, f"playing: at most about 30 frames a second ({playing_frames})")
     # The line stays on as the capsule's seam: bright at the top center,
     # 2 px thin, with the tinted glass below it.
     seam = window.grabWindow().pixelColor(cx, 10)
