@@ -253,6 +253,12 @@ def main():
     check(accent() == "#ff8a5b", f"accent from the cover art ({accent()})")
     check((out / "cover-grab.png").exists(), "cover probe could be grabbed for its colors")
     check(frames_during(1000) > 10, "playing: bar meter animates")
+    # The line stays on as the capsule's seam: white-hot at the top center,
+    # 2 px thin, with the tinted glass below it.
+    seam = window.grabWindow().pixelColor(cx, 10)
+    under = window.grabWindow().pixelColor(cx, 10 + 6)
+    check(seam.lightness() > 200, f"capsule: the line shows as a bright seam at the top ({seam.name()})")
+    check(under.lightness() < 120, f"capsule: the seam is thin, glass under it ({under.name()})")
 
     # Hover expands it.
     move(cx, 25)
@@ -745,6 +751,10 @@ def main():
     glow_alpha = alpha_at(*below)
     settings(glowPercent=0)
     check(glow_alpha > 0 and alpha_at(*below) == 0, f"glow off: no glow under the capsule ({glow_alpha})")
+    # After the bottom and corner positions, the seam is still a thin line at
+    # the top (switching anchors once pinned it to the capsule's height).
+    under = window.grabWindow().pixelColor(cx, 10 + 6)
+    check(under.lightness() < 120, f"glow off: the seam is still thin after moving the wisp ({under.name()})")
     shot("27-no-glow")
     settings(glowPercent=150)
     check(alpha_at(*below) > glow_alpha, "glow 150%: a stronger glow")
