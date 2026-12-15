@@ -27,6 +27,11 @@ depends=(
   'qt6-base'
   'qt6-declarative'
 )
+optdepends=(
+  'kdepim-addons: calendar events in the wisp (the PIM Events calendar plugin)'
+  'kdepim-runtime: Google and other calendar accounts for the calendar events'
+  'merkuro: to add a calendar account (or korganizer)'
+)
 makedepends=(
   'cmake'
   'extra-cmake-modules'

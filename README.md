@@ -41,6 +41,7 @@ Interaction:
 | Unity LauncherEntry | App progress, such as a browser's downloads |
 | Notifications | A short glow and a short summary when a notification pops up |
 | Task manager | Mapping an activity to its window and raising it |
+| Plasma's calendar plugins (PIM Events) | The next calendar event, from the calendars of KDE's PIM apps (off by default) |
 
 ## Status
 
@@ -85,6 +86,16 @@ windows below.
   Not Disturb (critical ones still show), blocked apps and low-priority
   settings are respected. Plasma's own popup still shows the whole
   notification.
+- **Calendar (off by default):** a few minutes before an event, the line
+  turns into a capsule with a calendar mark, its title, how long until it
+  starts and a camera button when it has a video meeting link (Google
+  Meet, Zoom, Teams, Webex, Jitsi, Whereby). Hovering shows its time, the
+  meeting service, the event after it, a **Join** button and a button that
+  hides it. With music, the countdown is the music capsule's chip, and a
+  click on the chip joins. See [Calendar and mail](#calendar-and-mail).
+- **New mail:** a mail notification shows its sender and subject with an
+  envelope, and how many mails came since you last clicked one ("3 new").
+  Clicking opens KMail for KDE's mail notifier, else the app or browser.
 
 - **Over windows:** when a window reaches under the wisp, such as a
   maximized browser or terminal with its tabs along the top, the wisp steps
@@ -213,6 +224,8 @@ need to restart the shell.
 | Accent color | From the cover art | The cover art's color (else the system accent), always the system accent, or a color of your own. |
 | Show | All | Music and videos, file copies and other jobs, downloads and app progress, the notification glow, the notification summary; each can be turned off. |
 | Summary stays for | 5 seconds | How long a notification's summary stays in the capsule, 1 to 30 seconds. Hovering it keeps it longer. |
+| Calendar | Off | Shows the next event from the calendars ticked on the **Calendars** page, this many minutes before it starts (1 to 60, 10 by default). Needs kdepim-addons. |
+| Mail | On | Shows mail notifications as mail: sender, subject and how many came. Needs the notification summary. |
 | Paused media | Goes after 2 minutes | How long paused music or video keeps the capsule up before the wisp goes back to the line. Browsers keep a paused player around after a video ends; this lets it go. Playing again brings it back. |
 
 ### Update
@@ -296,3 +309,53 @@ mkdir -p ~/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts
 cp /etc/opt/chrome/native-messaging-hosts/org.kde.plasma.browser_integration.json \
    ~/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts/
 ```
+
+## Calendar and mail
+
+The wisp never signs in to Google or anywhere else and keeps no passwords
+or tokens. It reads the calendars KDE's PIM apps already sync, the same way
+the Digital Clock's agenda does, and it shows mail from the notifications
+your mail app or browser already sends.
+
+Why not connect to Google directly: Gmail's read scopes are "restricted",
+so an app that reads mail itself needs Google's verification and a yearly
+paid security assessment, and a desktop widget would have to ship its own
+OAuth client. KDE's PIM storage (Akonadi) already holds the account, and
+works for Nextcloud and other calendars too.
+
+### Calendar
+
+1. Install the PIM parts: `sudo pacman -S --needed kdepim-addons kdepim-runtime merkuro`
+   (KOrganizer instead of Merkuro works too).
+2. Open **Merkuro Calendar**, then **Settings → Accounts → Add Account**,
+   choose **Google Groupware** and sign in to Google in the window that
+   opens. Wait until the calendars show in Merkuro.
+3. In Wisp's settings, open the **Calendars** page and tick the calendars
+   to show. The Digital Clock shares this list.
+4. On the **General** page, under **Calendar and mail**, tick **Show the
+   next event before it starts** and pick how many minutes before.
+
+While it is off, the calendar plugin is not loaded. While it is on, one
+timer wakes when the countdown's minute changes or an event comes or goes,
+and the plugin tells the wisp when events change; nothing polls.
+
+A Google Meet link that Google Calendar adds by itself is not in the
+event's text that the plugin passes on, so the camera button only shows
+when the link is in the event's description or title, as Zoom, Teams and
+most invitations put it. Merkuro and KOrganizer reminders still pop up as
+notifications and show in the summary with a calendar mark.
+
+### Mail
+
+Either of these works; **Show new mail with its sender and subject** is on
+by default:
+
+- **KMail:** add the Gmail account in KMail. KDE's new mail notifier then
+  sends a notification with the sender, subject and folder.
+- **Gmail in the browser:** allow notifications for mail.google.com in the
+  browser, and turn on desktop notifications in Gmail's settings. The tab
+  must be open.
+
+The count is the number of new mails since you last clicked one (it resets
+after 30 minutes), not the unread count of the inbox, which would need the
+wisp to read the mailbox.
