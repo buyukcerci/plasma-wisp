@@ -74,9 +74,9 @@ Beyond the checklist above:
 | --- | --- |
 | License | GPL-2.0-or-later, `LICENSE` at the root, plus `LICENSES/` and `REUSE.toml`: `reuse lint` passes |
 | SPDX headers | On every source file |
-| `metadata.json` | Id, name, version 0.1.0, license, website, icon present. Authors is "Plasma Wisp contributors": a real name and email would help the store listing and bug reports |
+| `metadata.json` | Id, name, version 0.1.0, license, website, icon present. Authors: Osman Büyükçerçi, with an email address |
 | Version | 0.1.0 in `metadata.json` and `CMakeLists.txt`; no git tags yet |
 | Install paths | All through KDEInstallDirs (`KDE_INSTALL_QMLDIR`, `KDE_INSTALL_ICONDIR`), nothing hard-coded |
 | Third-party assets | None shipped. The mockup in `docs/` loads Noto Sans from Google Fonts (OFL) at view time; it isn't installed |
 | README | Build, install, settings and update steps. No screenshot yet |
-| Repository visibility | Private |
+| Repository visibility | Private (to be made public) |

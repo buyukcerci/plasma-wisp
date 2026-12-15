@@ -3,11 +3,10 @@
 #
 # DRAFT. Before submitting to the AUR:
 #   1. the repository must be public and a v0.1.0 tag must exist,
-#   2. fill in the Maintainer line,
-#   3. replace sha256sums with the real checksum (run `updpkgsums`),
-#   4. regenerate .SRCINFO (`makepkg --printsrcinfo > .SRCINFO`).
+#   2. replace sha256sums with the real checksum (run `updpkgsums`),
+#   3. regenerate .SRCINFO (`makepkg --printsrcinfo > .SRCINFO`).
 #
-# Maintainer: NAME <EMAIL>
+# Maintainer: Osman Büyükçerçi <osmanbuyukcerci17 at gmail dot com>
 
 pkgname=plasma-wisp
 pkgver=0.1.0
