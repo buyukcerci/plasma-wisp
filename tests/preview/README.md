@@ -5,14 +5,22 @@ to see and check the wisp while developing:
 
 - `stubs/` holds small QML stand-ins for the modules that only exist inside
   a Plasma session: Plasma's MPRIS model, its task model, Kirigami's
-  `ImageColors`, and the plasmoid's own C++ `InputRegion`.
+  `ImageColors`, and the plasmoid's own C++ `InputRegion`,
+  `ProcessInfo` and `LauncherEntries`.
+- `notifications_stub.py` stands in for Plasma's notification model
+  (`org.kde.notificationmanager`): its jobs, notifications, server and
+  settings.
 - A pretend player (`FakePlayer` in `preview.py`) plays, pauses and stops.
 - The layer-shell lines are left out, so the wisp opens as a plain window.
 
-It goes through idle, hover, playing, expanded, paused and stopped, saves a
-picture of each state, and checks the input area, the buttons, the click
-that raises the player, the cover color, and that nothing repaints while
-the wisp rests.
+It goes through idle, hover, playing, expanded, paused and stopped, then a
+file copy, a download, several at once, finished, failed and cancelled
+jobs, and notifications with and without Do Not Disturb. It saves a picture
+of each state, and checks the input area, the buttons, the click that
+raises the player or opens the folder, the cover color, the trail's
+progress, the glow, and that nothing repaints while the wisp rests.
+
+Under no display it needs Xvfb (and, for Qt's xcb plugin, libxcb-cursor0).
 
 ```sh
 pip install PySide6

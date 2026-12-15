@@ -4,12 +4,14 @@
 """Render the wisp outside Plasma and check how it behaves.
 
 Runs package/contents/ui against small stand-ins for Plasma's MPRIS, task
-manager and Kirigami modules (stubs/), with a pretend player (FakePlayer).
-The layer-shell lines are left out, so the wisp opens as a plain window.
+manager, notification and Kirigami modules (stubs/, notifications_stub.py),
+with a pretend player (FakePlayer). The layer-shell lines are left out, so
+the wisp opens as a plain window.
 
 It walks through idle, hover, music playing, expanded, paused and stopped,
-saves a picture of each state to the output folder, and checks the input
-area, the buttons, the click on the capsule, the cover color, and that
+then file copies, a download and notifications, saves a picture of each
+state to the output folder, and checks the input area, the buttons, the
+click on the capsule, the cover color, the trail, the glow, and that
 nothing repaints while the wisp rests.
 
 Needs PySide6 (pip install PySide6) and a display; under no display, run it
@@ -24,11 +26,16 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PySide6.QtCore import Property, QEventLoop, QObject, QPoint, Qt, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QColor, QGuiApplication, QImage, QLinearGradient, QPainter
+from PySide6.QtCore import Property, QEventLoop, QObject, QPoint, QPointF, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QImage, QLinearGradient, QPainter
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow
 from PySide6.QtTest import QTest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import notifications_stub  # noqa: E402
+from notifications_stub import server as notification_server  # noqa: E402
+from notifications_stub import store as notifications  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 UI = HERE.parent.parent / "package" / "contents" / "ui"
@@ -110,6 +117,19 @@ class FakePlayer(QObject):
         self.log.append("updatePosition")
 
 
+class UrlCatcher(QObject):
+    """Takes the URLs the wisp opens (Qt.openUrlExternally) instead of the
+    desktop."""
+
+    def __init__(self):
+        super().__init__()
+        self.opened = []
+
+    @Slot(QUrl)
+    def open(self, url):
+        self.opened.append(url.toString())
+
+
 def check(condition, what):
     print(("ok   " if condition else "FAIL ") + what)
     if not condition:
@@ -154,6 +174,7 @@ def main():
     make_cover(cover)
 
     app = QGuiApplication(sys.argv)
+    notifications_stub.register()
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(HERE / "stubs"))
     warnings = []
@@ -321,6 +342,199 @@ def main():
     mpris_test.setProperty("player", None)
     wait(2000)
     check(not wisp.property("mediaActive"), "no player: line")
+
+    # Jobs, downloads and notifications.
+    urls = UrlCatcher()
+    QDesktopServices.setUrlHandler("file", urls, "open")
+    launcher = engine.singletonInstance("io.github.buyukcerci.plasmawisp.private", "LauncherTest")
+
+    def items(root=None):
+        root = root or window.contentItem()
+        for child in root.childItems():
+            yield child
+            yield from items(child)
+
+    def shown(item):
+        while item is not None:
+            if not item.isVisible() or item.opacity() < 0.5:
+                return False
+            item = item.parentItem()
+        return True
+
+    def buttons(icon):
+        """The centers of the shown buttons with this icon."""
+        found = []
+        for item in items():
+            if "IconButton" in item.metaObject().className() and item.property("iconName") == icon \
+                    and shown(item):
+                p = item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
+                found.append((round(p.x()), round(p.y())))
+        return found
+
+    def texts():
+        return [item.property("text") for item in items()
+                if item.metaObject().className().startswith("QQuickText") and shown(item)]
+
+    def collapsed():
+        return wisp.property("collapsedMode")
+
+    def activities():
+        return [a.property("title") for a in wisp.property("activities").toVariant()]
+
+    # A copy that runs before Plasma's notification server is up: nothing.
+    copy = notifications.add_job(
+        summary="Copying", percentage=30, processedBytes=3.0e9, totalBytes=1.0e10, speed=1.2e8,
+        totalFiles=1, text='<a href="file:///home/osman/big.iso">big.iso</a> to '
+                          '<a href="file:///home/osman/Backup">Backup</a>',
+        destUrl=QUrl("file:///home/osman/Backup"))
+    wait(600)
+    check(collapsed() == "line", "jobs wait for the notification server")
+
+    # The server starts: the running copy shows, with a trail.
+    notification_server.setProperty("valid", True)
+    wait(1200)
+    shot("8-job")
+    check(collapsed() == "job", f"a running copy shows ({collapsed()})")
+    check(abs(wisp.property("progress") - 0.3) < 0.01, f"trail at 30% ({wisp.property('progress')})")
+    check(hit() == (cx - 150 - 8, 0, 316, 60), f"job capsule input area {hit()}")
+    check(frames_during(1000) == 0, "copy with no progress change: nothing repaints")
+    notifications.update(copy.row, percentage=60)
+    check(frames_during(500) > 5, "progress change: the trail moves")
+    wait(300)
+    check(abs(wisp.property("progress") - 0.6) < 0.01, "trail at 60%")
+    check(frames_during(1000) == 0, "trail settles: nothing repaints")
+
+    # Hover: the job's details.
+    move(cx, 25)
+    wait(900)
+    shot("9-job-expanded")
+    check(wisp.property("expandedMode") == "job", "hover shows the job")
+    check(hit() == (cx - 200 - 8, 0, 416, 132), f"expanded job input area {hit()}")
+    shown_texts = " | ".join(t for t in texts() if t)
+    check("Copying" in shown_texts and "big.iso to Backup" in shown_texts, f"job title and detail ({shown_texts})")
+    check("2.8 GiB of 9.3 GiB" in shown_texts and "114 MiB/s" in shown_texts and "58 s left" in shown_texts,
+          "amounts, speed and time left")
+
+    pause = buttons("pause")
+    check(len(pause) == 1, f"one pause button {pause}")
+    if pause:
+        click(*pause[0])
+        wait(400)
+    check(copy.log == ["suspend"], f"pause suspends the job {copy.log}")
+    check(wisp.property("allPaused"), "the wisp knows the job is paused")
+    shot("10-job-paused")
+    resume = buttons("play")
+    if resume:
+        click(*resume[0])
+        wait(400)
+    check(copy.log == ["suspend", "resume"], f"resume resumes it {copy.log}")
+    click(cx - 120, 40)
+    wait(200)
+    check(urls.opened == ["file:///home/osman/Backup"], f"click opens where it copies to {urls.opened}")
+
+    # A download in Brave as well: two things, a list on hover.
+    tasks_test.setProperty("windows", [
+        {"appId": "org.kde.dolphin", "pid": 300, "lastActivated": 0},
+        {"appId": "brave-browser", "appName": "Brave", "pid": 500, "lastActivated": 0},
+    ])
+    launcher.set("brave-browser", 20, True)
+    wait(900)
+    check(activities() == ["Downloading", "Copying"], f"download listed first, as the newest {activities()}")
+    check(wisp.property("expandedMode") == "list", "two things: a list")
+    check(hit() == (cx - 210 - 8, 0, 436, 10 + 2 * 10 + 2 * 70 + 6 + 10), f"list input area {hit()}")
+    shot("11-list")
+    tasks_test.setProperty("activated", -1)
+    click(cx - 120, 10 + 10 + 35)
+    check(tasks_test.property("activated") == 1, "clicking the download raises Brave")
+
+    # Music too: the job chip in the collapsed capsule, then everything in
+    # the list.
+    move(cx, 250)
+    wait(800)
+    mpris_test.setProperty("player", player)
+    player.set(playbackStatus=PLAYING)
+    wait(1200)
+    check(collapsed() == "both", f"music and jobs ({collapsed()})")
+    shot("12-music-and-jobs")
+    moving = notifications.add_job(summary="Moving", percentage=10, totalFiles=3, text="3 files to Photos",
+                                   destUrl=QUrl("file:///home/osman/Photos"))
+    move(cx, 25)
+    wait(1000)
+    shot("13-list-music-and-jobs")
+    check("and 1 more" in texts(), f"four things: three rows and one more ({[t for t in texts() if 'more' in t]})")
+    cancel = buttons("close")
+    check(len(cancel) == 1, f"a cancel button on the move (downloads have none) {cancel}")
+    if cancel:
+        click(*cancel[0])
+        wait(600)
+    check(moving.log == ["kill"] and "Moving" not in activities(), f"cancel stops the move {activities()}")
+    move(cx, 250)
+    wait(800)
+    player.set(playbackStatus=STOPPED)
+    mpris_test.setProperty("player", None)
+    wait(2500)
+
+    # The copy finishes: "Done", the full trail, a click opens the folder;
+    # then it goes.
+    broken = notifications.add_job(summary="Copying", percentage=50, text="photo.jpg to USB stick")
+    wait(300)
+    notifications.update(broken.row, jobState=0, jobError=28)  # KIO::ERR_DISK_FULL
+    copy.set(effectiveDestUrl=QUrl("file:///home/osman/Backup/big.iso"))
+    notifications.update(copy.row, percentage=100, jobState=0, jobError=0)
+    launcher.set("brave-browser", 0, False)  # Brave hid its progress at 20%: cancelled
+    wait(800)
+    check(activities() == ["Failed", "Done"], f"cancelled and finished jobs linger {activities()}")
+    check(wisp.property("progress") == 1, "all ended, one done: full trail")
+    shot("14-done")
+    urls.opened.clear()
+    move(cx, 25)
+    wait(900)
+    shot("15-done-list")
+    click(cx - 120, 10 + 10 + 70 + 6 + 35)
+    wait(200)
+    check(urls.opened == ["file:///home/osman/Backup"], f"a finished file opens its folder {urls.opened}")
+    move(cx, 250)
+    wait(3400)
+    check(collapsed() == "line", f"after a few seconds: back to the line ({activities()})")
+    check(frames_during(1000) == 0, "back to the line: nothing repaints")
+
+    # A finished download lingers too.
+    launcher.set("brave-browser", 40, True)
+    wait(500)
+    move(cx, 25)
+    wait(900)
+    shot("16-download-expanded")
+    check(wisp.property("expandedMode") == "job", "one download, hovered: its details")
+    move(cx, 250)
+    wait(800)
+    launcher.set("brave-browser", 100, True)
+    wait(300)
+    launcher.set("brave-browser", 0, False)
+    wait(600)
+    check(activities() == ["Download finished"], f"finished download {activities()}")
+    wait(4200)
+    check(collapsed() == "line", "finished download goes")
+
+    # Notifications: a short glow, the same ones that pop up.
+    notifications.notify("Hello")
+    wait(300)
+    shot("17-glow")
+    check(frames_during(300) > 5, "a notification: the wisp glows")
+    wait(2000)
+    check(frames_during(1000) == 0, "the glow ends")
+    notifications.notify("Old one", age_ms=60000)
+    check(frames_during(800) == 0, "an old notification: no glow")
+    notifications.notify("Quiet", urgency=notifications_stub.LOW)
+    check(frames_during(800) == 0, "low priority: no glow (no popup either)")
+    notification_server.setProperty("inhibited", True)
+    wait(200)
+    notifications.notify("Shh")
+    check(frames_during(800) == 0, "Do Not Disturb: no glow")
+    notifications.notify("Fire", urgency=notifications_stub.CRITICAL)
+    check(frames_during(600) > 5, "Do Not Disturb, critical: glows like its popup shows")
+    wait(2500)
+    notification_server.setProperty("inhibited", False)
+    wait(200)
 
     qml_warnings = [w for w in warnings if "ui/" in w or "Preview" in w]
     for w in qml_warnings:
