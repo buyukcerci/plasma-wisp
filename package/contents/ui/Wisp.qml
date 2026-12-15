@@ -8,6 +8,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 
+import "events.js" as Events
+
 /*
  * The wisp itself (see docs/mockup).
  *
@@ -22,6 +24,11 @@ import QtQuick.Effects
  *   music playing too, the music stays and a chip shows the job. Hovering
  *   shows the job's details, or a list when more than one thing runs.
  *   Clicking a job opens where its files go or raises its app.
+ * - Calendar: a few minutes before an event, the capsule shows its title and
+ *   how long until it starts, with a Join button when it has a video
+ *   meeting link; hovering shows its time, the next event and a button that
+ *   hides it. With music playing, the music stays and a chip counts down
+ *   instead (clicking the chip joins).
  * - Notifications: a short glow around the wisp and a shimmer across it
  *   (pulse()), then back to what it showed. With showNotice(), the capsule
  *   also shows the notification's icon, title and the start of its text for
@@ -100,6 +107,12 @@ Item {
     // Jobs in progress (ActivityItems), newest first.
     property var activities: []
 
+    // The calendar event coming up (CalendarSource.event), or null; the one
+    // after it, or null; and the time its countdown counts from.
+    property var calendarEvent: null
+    property var calendarNext: null
+    property real calendarNow: Date.now()
+
     // The notification summary showing, from NotificationPulse, or null; and
     // for how long one shows, in milliseconds.
     property var notice: null
@@ -114,9 +127,15 @@ Item {
     signal configureRequested()
     // The notification summary was clicked.
     signal noticeActivated(var notice)
+    // The event's Join button (or the capsule showing it) was clicked; its
+    // close button was clicked.
+    signal joinRequested(string link)
+    signal eventDismissed()
 
     readonly property bool jobsActive: activities.length > 0
-    readonly property bool active: mediaActive || jobsActive
+    readonly property bool eventActive: calendarEvent !== null
+    readonly property string eventLink: calendarEvent?.link ?? ""
+    readonly property bool active: mediaActive || jobsActive || eventActive
     readonly property bool noticeShown: notice !== null
     // Whether the capsule shows (and not the line).
     readonly property bool capsuleShown: (active && !tucked) || noticeShown
@@ -133,10 +152,25 @@ Item {
     readonly property bool hovered: hoverHandler.hovered
     readonly property bool expanded: hovered && active && !noticeShown && !tucked
 
-    // What the capsule shows: "line", "media", "job" or "both" (music with a
-    // job chip); expanded: "media", "job" or "list".
-    readonly property string collapsedMode: !active || tucked ? "line" : !jobsActive ? "media" : !mediaActive ? "job" : "both"
-    readonly property string expandedMode: !jobsActive ? "media" : (!mediaActive && activities.length === 1) ? "job" : "list"
+    // What the capsule shows: "line", "media", "event", "job" or "both"
+    // (music with a chip: the coming event's countdown, else the job);
+    // expanded: "media", "event", "job" or "list". The event comes before
+    // jobs, whose trail still runs along the edge.
+    readonly property string collapsedMode: {
+        if (!active || tucked) {
+            return "line";
+        }
+        if (mediaActive) {
+            return jobsActive || eventActive ? "both" : "media";
+        }
+        return eventActive ? "event" : "job";
+    }
+    readonly property string expandedMode: {
+        if (eventActive && !mediaActive) {
+            return "event";
+        }
+        return !jobsActive ? "media" : (!mediaActive && activities.length === 1) ? "job" : "list";
+    }
 
     // How far all running jobs are together, 0 to 1 (an average, as in
     // Plasma's notifications), or -1 when none tells.
@@ -239,6 +273,8 @@ Item {
             return 124;
         case "job":
             return 112;
+        case "event":
+            return 108;
         }
         return activityList.rowsHeight(activityList.rowCount, activityList.more);
     }
@@ -482,8 +518,9 @@ Item {
     }
 
     // A click on the capsule body (outside its buttons): the notification
-    // when its summary shows, else the music, unless the capsule shows a job
-    // alone.
+    // when its summary shows; the event (joins its meeting, if it has a
+    // link) when the capsule shows it; else the music, unless the capsule
+    // shows a job alone.
     MouseArea {
         anchors.fill: shape
         enabled: wisp.capsuleShown
@@ -493,6 +530,13 @@ Item {
                 const clicked = wisp.notice;
                 wisp.hideNotice();
                 wisp.noticeActivated(clicked);
+                return;
+            }
+            const showsEvent = wisp.expanded ? wisp.expandedMode === "event" : wisp.collapsedMode === "event";
+            if (showsEvent) {
+                if (wisp.eventLink.length > 0) {
+                    wisp.joinRequested(wisp.eventLink);
+                }
                 return;
             }
             const showsJob = wisp.expanded ? wisp.expandedMode === "job" : wisp.collapsedMode === "job";
@@ -516,9 +560,36 @@ Item {
             title: wisp.mediaTitle
             playing: wisp.mediaPlaying
             canPlayPause: wisp.mediaCanPlayPause
-            jobIcon: wisp.job?.status === "done" ? "check" : (wisp.job?.iconName ?? "folder")
-            jobText: (wisp.job?.percent ?? -1) >= 0 ? qsTr("%1%").arg(Math.round(wisp.job.percent)) : ""
+            jobIcon: wisp.eventActive ? "calendar" : wisp.job?.status === "done" ? "check" : (wisp.job?.iconName ?? "folder")
+            jobText: {
+                if (wisp.eventActive) {
+                    return Events.countdown(wisp.calendarEvent, wisp.calendarNow, true);
+                }
+                return (wisp.job?.percent ?? -1) >= 0 ? qsTr("%1%").arg(Math.round(wisp.job.percent)) : "";
+            }
+            chipClickable: wisp.eventActive && wisp.eventLink.length > 0
             onPlayPauseRequested: wisp.playPauseRequested()
+            onChipClicked: wisp.joinRequested(wisp.eventLink)
+        }
+
+        EventCompact {
+            anchors.fill: parent
+            shown: !wisp.noticeShown && !wisp.expanded && wisp.collapsedMode === "event"
+            tone: wisp.tone
+            event: wisp.calendarEvent
+            now: wisp.calendarNow
+            onJoinRequested: wisp.joinRequested(wisp.eventLink)
+        }
+
+        EventExpanded {
+            anchors.fill: parent
+            shown: wisp.expanded && wisp.expandedMode === "event"
+            tone: wisp.tone
+            event: wisp.calendarEvent
+            nextEvent: wisp.calendarNext
+            now: wisp.calendarNow
+            onJoinRequested: wisp.joinRequested(wisp.eventLink)
+            onDismissRequested: wisp.eventDismissed()
         }
 
         JobCompact {

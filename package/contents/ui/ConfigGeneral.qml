@@ -10,6 +10,7 @@ import QtQuick.Layouts
 import org.kde.kcmutils as KCM
 import org.kde.kirigami as Kirigami
 import org.kde.kquickcontrols as KQuickControls
+import org.kde.plasma.workspace.calendar as PlasmaCalendar
 
 /*
  * The settings page (right-click the widget in edit mode > Configure, or
@@ -38,6 +39,26 @@ KCM.SimpleKCM {
     property alias cfg_notificationSummary: notificationSummaryBox.checked
     property alias cfg_notificationSeconds: notificationSecondsBox.value
     property int cfg_pauseHideDelay
+    property alias cfg_calendarEvents: calendarEventsBox.checked
+    property alias cfg_calendarLeadMinutes: calendarLeadBox.value
+    property alias cfg_mailNotices: mailNoticesBox.checked
+
+    // Whether Plasma's calendar plugin for KDE's PIM apps (kdepim-addons)
+    // is installed: the wisp reads events through it. Listing the plugins
+    // loads none of them.
+    readonly property bool pimEventsInstalled: {
+        const plugins = calendarPlugins.model;
+        for (let row = 0; row < (plugins?.rowCount() ?? 0); ++row) {
+            if (plugins.get(row, "pluginId") === "pimevents") {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    PlasmaCalendar.EventPluginsManager {
+        id: calendarPlugins
+    }
 
     Kirigami.FormLayout {
         Kirigami.Separator {
@@ -263,6 +284,58 @@ KCM.SimpleKCM {
                     qsTr("Goes after 2 minutes"), qsTr("Goes after 5 minutes"), qsTr("Goes after 10 minutes")]
             currentIndex: Math.max(0, delays.indexOf(page.cfg_pauseHideDelay))
             onActivated: index => page.cfg_pauseHideDelay = delays[index]
+        }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: qsTr("Calendar and mail")
+        }
+
+        QQC2.CheckBox {
+            id: calendarEventsBox
+            Kirigami.FormData.label: qsTr("Calendar:")
+            text: qsTr("Show the next event before it starts")
+        }
+
+        RowLayout {
+            Kirigami.FormData.label: qsTr("Show it:")
+            enabled: calendarEventsBox.checked
+            QQC2.SpinBox {
+                id: calendarLeadBox
+                from: 1
+                to: 60
+                editable: true
+            }
+            QQC2.Label {
+                text: qsTr("minutes before")
+            }
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            color: page.pimEventsInstalled ? Kirigami.Theme.disabledTextColor : Kirigami.Theme.neutralTextColor
+            text: page.pimEventsInstalled
+                ? qsTr("Events come from the calendars of KDE's PIM apps: add your Google or other account in Merkuro Calendar or KOrganizer, then tick the calendars on the Calendars page here. The wisp never signs in to Google itself.")
+                : qsTr("Needs Plasma's calendar add-on for KDE's PIM apps (the kdepim-addons package) and an account in Merkuro Calendar or KOrganizer.")
+        }
+
+        QQC2.CheckBox {
+            id: mailNoticesBox
+            Kirigami.FormData.label: qsTr("Mail:")
+            enabled: notificationSummaryBox.checked
+            text: qsTr("Show new mail with its sender and subject")
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.disabledTextColor
+            text: qsTr("Works with the new-mail notifications of KMail, Thunderbird and other mail apps, and of Gmail open in a browser tab with its notifications on.")
         }
 
         QQC2.Label {

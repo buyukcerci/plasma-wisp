@@ -49,3 +49,62 @@ function plain(text) {
 function joined(parts) {
     return parts.filter(part => part && String(part).length > 0).join(" · ");
 }
+
+// Rich text as plain lines, split where it breaks lines.
+function lines(text) {
+    return String(text || "")
+        .split(/<br\s*\/?>|<\/p>|\n/i)
+        .map(line => plain(line))
+        .filter(line => line.length > 0);
+}
+
+// Apps that send new-mail notifications: KDE's mail notifier (Akonadi, for
+// KMail), KMail itself and the usual mail apps.
+const mailApps = /newmailnotifier|kmail|thunderbird|betterbird|evolution|geary|mailspring|claws-mail|sylpheed|kube/i;
+// Calendar reminders: Merkuro's and KOrganizer's reminder daemons and apps.
+const calendarApps = /kalendarac|korgac|korganizer|merkuro\.calendar|gnome-calendar|org\.gnome\.calendar/i;
+const browsers = /brave|chrom|firefox|vivaldi|opera|edge|librewolf|zen|floorp|epiphany|falkon/i;
+
+// A notification ({appName, desktopEntry, notifyRcName, category, summary,
+// body, lines}) with what kind it is added (kind: "mail", "event" or "").
+// New mail also gets sender, subject and count (how many mails it tells of).
+//
+// KDE's mail notifier sends one mail as "From: …", "Subject: …", "In: …"
+// lines, in the desktop's language, and several as "3 new emails in …".
+// Gmail open in a browser tab sends the sender as the title and the subject
+// in the text, after the site's name.
+function classified(notice) {
+    const app = [notice.desktopEntry, notice.notifyRcName, notice.appName].join(" ");
+    const lines = notice.lines || [];
+    const result = Object.assign({}, notice, { kind: "", sender: "", subject: "", count: 0 });
+    const fromBrowser = browsers.test(app);
+    const site = fromBrowser ? lines.find(line => /^(mail|calendar)\.google\.com$/i.test(line)) || "" : "";
+
+    if (/^email\.arrived/.test(notice.category) || mailApps.test(app) || /^mail\./i.test(site)) {
+        result.kind = "mail";
+        const rest = lines.filter(line => line !== site);
+        // "Label: value" lines (KDE's mail notifier): from, subject, folder.
+        const labelled = rest.length > 0 && rest.every(line => /^[^:]{1,24}:\s/.test(line));
+        if (labelled && !notice.summary) {
+            const values = rest.map(line => line.replace(/^[^:]{1,24}:\s+/, ""));
+            result.sender = values[0] || "";
+            result.subject = values.length > 1 ? values[1] : "";
+            result.count = 1;
+        } else if (!notice.summary && rest.length > 0) {
+            // A summary of several folders: add up their counts.
+            result.count = rest.reduce((sum, line) => sum + (parseInt((line.match(/\d+/) || ["1"])[0], 10) || 1), 0);
+            result.subject = rest.join(" · ");
+        } else {
+            result.sender = notice.summary;
+            result.subject = rest.join(" ");
+            result.count = 1;
+        }
+        result.body = result.subject;
+    } else if (calendarApps.test(app) || /^calendar\./i.test(site)) {
+        result.kind = "event";
+        if (site) {
+            result.body = lines.filter(line => line !== site).join(" ");
+        }
+    }
+    return result;
+}

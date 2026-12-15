@@ -113,5 +113,21 @@
       <min>0</min>
       <max>3600</max>
     </entry>
+
+    <!-- Calendar and mail -->
+    <entry name="calendarEvents" type="Bool">
+      <label>Show the next calendar event before it starts</label>
+      <default>false</default>
+    </entry>
+    <entry name="calendarLeadMinutes" type="Int">
+      <label>Minutes before an event starts that it shows</label>
+      <default>10</default>
+      <min>1</min>
+      <max>60</max>
+    </entry>
+    <entry name="mailNotices" type="Bool">
+      <label>Show new mail with its sender and subject</label>
+      <default>true</default>
+    </entry>
   </group>
 </kcfg>

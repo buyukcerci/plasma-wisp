@@ -94,6 +94,9 @@ PlasmoidItem {
         notificationSummary: Plasmoid.configuration.notificationSummary
         notificationSeconds: Plasmoid.configuration.notificationSeconds
         pauseHideDelay: Plasmoid.configuration.pauseHideDelay
+        calendarEvents: Plasmoid.configuration.calendarEvents
+        calendarLeadMinutes: Plasmoid.configuration.calendarLeadMinutes
+        mailNotices: Plasmoid.configuration.mailNotices
 
         // Right-clicking the wisp opens the settings, since the widget
         // itself is out of sight.

@@ -7,12 +7,16 @@ import QtQuick
 
 import org.kde.kirigami as Kirigami
 
+import "events.js" as Events
+
 /*
  * Connects the activity sources to the wisp's window: what the wisp shows,
  * what its buttons do, and its accent color. The sources are the music
  * (MediaSource), KDE jobs such as file copies (JobSource), the progress apps
  * report such as a browser's downloads (AppProgressSource), and new
- * notifications (NotificationPulse), which glow and show a short summary.
+ * notifications (NotificationPulse), which glow and show a short summary,
+ * and the next calendar event (CalendarSource). New mail is a notification
+ * too, shown with its sender and subject and counted.
  *
  * The accent is taken from the playing track's cover art, or is the system
  * accent when there is no music, no cover, or the cover is too grey to give
@@ -75,6 +79,13 @@ QtObject {
     property int notificationSeconds: 5
     // Seconds before paused music goes back to the line; 0: never.
     property int pauseHideDelay: 120
+
+    // Calendar and mail: the next event from the calendars of KDE's PIM
+    // apps, this many minutes before it starts; new mail notifications
+    // shown as mail (sender, subject, how many).
+    property bool calendarEvents: false
+    property int calendarLeadMinutes: 10
+    property bool mailNotices: true
 
     // The wisp was right-clicked: open the settings.
     signal configureRequested()
@@ -213,12 +224,56 @@ QtObject {
     property NotificationPulse notificationPulse: NotificationPulse {
         enabled: controller.notificationGlow || controller.notificationSummary
         onArrived: notice => {
+            if (notice.kind === "mail") {
+                if (controller.mailNotices) {
+                    controller.newMail += Math.max(1, notice.count);
+                    notice.newCount = controller.newMail;
+                    controller.newMailTimer.restart();
+                } else {
+                    notice.kind = "";
+                }
+            }
             if (controller.notificationGlow) {
                 controller.window.wisp.pulse();
             }
             if (controller.notificationSummary) {
                 controller.window.wisp.showNotice(notice);
             }
+        }
+    }
+
+    // New mails since the wisp's mail summary was last clicked. Mail older
+    // than this stops counting as new.
+    property int newMail: 0
+    property Timer newMailTimer: Timer {
+        interval: 30 * 60 * 1000
+        onTriggered: controller.newMail = 0
+    }
+
+    onMailNoticesChanged: newMail = 0
+
+    property CalendarSource calendar: CalendarSource {
+        enabled: controller.calendarEvents
+        leadMinutes: Math.max(1, Math.min(60, controller.calendarLeadMinutes))
+        onArrived: {
+            if (controller.notificationGlow) {
+                controller.window.wisp.pulse();
+            }
+        }
+        onStarted: {
+            if (controller.notificationGlow) {
+                controller.window.wisp.pulse();
+            }
+        }
+    }
+
+    // The app to raise for a notification: KDE's mail notifier stands for
+    // KMail.
+    function raiseNotifier(notice: var): void {
+        if (notice.kind === "mail" && /newmailnotifier/i.test(notice.notifyRcName + " " + notice.desktopEntry)) {
+            controller.playerWindows.raiseApp("org.kde.kmail2", "KMail");
+        } else {
+            controller.playerWindows.raiseApp(notice.desktopEntry, notice.appName);
         }
     }
 
@@ -279,6 +334,9 @@ QtObject {
         wisp.mediaCanPrevious: controller.media.canPrevious
         wisp.mediaCanNext: controller.media.canNext
         wisp.activities: controller.activities
+        wisp.calendarEvent: controller.calendar.event
+        wisp.calendarNext: controller.calendar.nextEvent
+        wisp.calendarNow: controller.calendar.now
         wisp.noticeDuration: Math.max(1, Math.min(30, controller.notificationSeconds)) * 1000
     }
 
@@ -301,7 +359,19 @@ QtObject {
             controller.configureRequested();
         }
         function onNoticeActivated(notice: var): void {
-            controller.playerWindows.raiseApp(notice.desktopEntry, notice.appName);
+            if (notice.kind === "mail") {
+                controller.newMail = 0;
+            }
+            controller.raiseNotifier(notice);
+        }
+        function onJoinRequested(link: string): void {
+            // Only a meeting link of the kinds the calendar offers.
+            if (link.length > 0 && Events.meetingLink(link) === link) {
+                Qt.openUrlExternally(link);
+            }
+        }
+        function onEventDismissed(): void {
+            controller.calendar.dismiss();
         }
         function onCoverStatusChanged(): void {
             if (controller.window.wisp.coverStatus === Image.Ready) {

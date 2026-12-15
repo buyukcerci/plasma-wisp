@@ -9,7 +9,8 @@ import QtQuick.Layouts
 /*
  * The collapsed music capsule: cover, title, bouncing bars and play/pause.
  * While a job runs too, a small chip shows its icon and percentage in place
- * of the bars.
+ * of the bars; before a calendar event, the chip shows a calendar and how
+ * long until it starts, and clicking it asks to join (chipClicked()).
  */
 ContentLayer {
     id: compact
@@ -18,12 +19,16 @@ ContentLayer {
     property string title
     property bool playing: false
     property bool canPlayPause: false
-    // The running job's icon and percentage ("42%"); no chip when empty.
+    // The running job's icon and percentage ("42%"), or the coming event's
+    // calendar and countdown ("12 min"); no chip when empty.
     property string jobIcon: "folder"
     property string jobText
+    // The chip can be clicked (an event with a meeting link).
+    property bool chipClickable: false
 
 
     signal playPauseRequested()
+    signal chipClicked()
 
     RowLayout {
         anchors.fill: parent
@@ -56,25 +61,40 @@ ContentLayer {
             playing: compact.playing
         }
 
-        Row {
+        Item {
             visible: compact.jobText.length > 0
-            spacing: 5
+            implicitWidth: chip.implicitWidth
+            implicitHeight: chip.implicitHeight
 
-            WispIcon {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 13
-                height: 13
-                name: compact.jobIcon
-                color: compact.tone.ink
-                strokeWidth: 2.2
+            Row {
+                id: chip
+                anchors.centerIn: parent
+                spacing: 5
+
+                WispIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 13
+                    height: 13
+                    name: compact.jobIcon
+                    color: compact.tone.ink
+                    strokeWidth: 2.2
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: compact.jobText
+                    color: compact.tone.textFigures
+                    font.pixelSize: 12
+                    font.features: { "tnum": 1 }
+                    textFormat: Text.PlainText
+                }
             }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: compact.jobText
-                color: compact.tone.textFigures
-                font.pixelSize: 12
-                font.features: { "tnum": 1 }
-                textFormat: Text.PlainText
+
+            MouseArea {
+                anchors.fill: parent
+                anchors.margins: -6
+                enabled: compact.chipClickable
+                cursorShape: Qt.PointingHandCursor
+                onClicked: compact.chipClicked()
             }
         }
 

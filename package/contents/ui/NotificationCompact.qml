@@ -12,18 +12,29 @@ import org.kde.kirigami as Kirigami
  * A notification's short summary in the capsule: its icon, its title with
  * the app's name, and the start of its text on one line, cut to fit.
  * Plasma's own popup still shows the whole notification.
+ *
+ * New mail shows its sender and subject, with an envelope, and how many
+ * mails came since the wisp's mail was last clicked ("3 new"). A calendar
+ * reminder gets a calendar mark.
  */
 ContentLayer {
     id: compact
 
     // What NotificationPulse.arrived() gives: appName, iconName, summary,
-    // body.
+    // body, kind; for mail also sender, subject and newCount.
     property var notice: null
 
-    readonly property string title: notice?.summary || notice?.appName || ""
+    readonly property bool mail: notice?.kind === "mail"
+    readonly property string title: mail ? (notice?.sender || qsTr("New mail")) : (notice?.summary || notice?.appName || "")
     readonly property string body: notice?.body ?? ""
-    // The app's name next to the title, unless the title already is it.
-    readonly property string appName: (notice?.appName ?? "") === title ? "" : (notice?.appName ?? "")
+    // The app's name next to the title, unless the title already is it; for
+    // mail, how many came.
+    readonly property string appName: {
+        if (mail && (notice?.newCount ?? 0) > 1) {
+            return qsTr("%1 new").arg(notice.newCount);
+        }
+        return (notice?.appName ?? "") === title ? "" : (notice?.appName ?? "");
+    }
 
     RowLayout {
         anchors.fill: parent
@@ -51,7 +62,7 @@ ContentLayer {
                 width: 18
                 height: 18
                 visible: !appIcon.visible
-                name: "bell"
+                name: compact.mail ? "mail" : compact.notice?.kind === "event" ? "calendar" : "bell"
                 color: compact.tone.ink
                 strokeWidth: 2
             }

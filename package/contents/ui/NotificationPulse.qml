@@ -29,7 +29,8 @@ QtObject {
     // A notification popped up. notice holds what the wisp shows of it:
     // appName, iconName (the notification's own icon, else its app's),
     // desktopEntry, summary and body, the last two as plain text on one
-    // line.
+    // line; and kind: "mail" for new mail (with sender, subject and count,
+    // see Format.classified()), "event" for a calendar reminder, else "".
     signal arrived(var notice)
 
     // Notifications older than this when they show up in the model are not
@@ -57,14 +58,18 @@ QtObject {
     // What the wisp shows of the notification at index in model.
     function notice(model: var, index: var): var {
         const value = role => model.data(index, role);
-        return {
+        const rawBody = String(value(NotificationManager.Notifications.BodyRole) || "");
+        return Format.classified({
             appName: String(value(NotificationManager.Notifications.ApplicationNameRole) || ""),
             iconName: String(value(NotificationManager.Notifications.IconNameRole)
                              || value(NotificationManager.Notifications.ApplicationIconNameRole) || ""),
             desktopEntry: String(value(NotificationManager.Notifications.DesktopEntryRole) || ""),
+            notifyRcName: String(value(NotificationManager.Notifications.NotifyRcNameRole) || ""),
+            category: String(value(NotificationManager.Notifications.CategoryRole) || ""),
             summary: Format.plain(value(NotificationManager.Notifications.SummaryRole)),
-            body: Format.plain(value(NotificationManager.Notifications.BodyRole)),
-        };
+            body: Format.plain(rawBody),
+            lines: Format.lines(rawBody),
+        });
     }
 
     property NotificationManager.Settings settings: NotificationManager.Settings {}
