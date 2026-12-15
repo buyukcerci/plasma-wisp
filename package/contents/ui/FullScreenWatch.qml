@@ -47,9 +47,14 @@ QtObject {
     // The shown windows on the wisp's screen, as { x, y, width, height }.
     property var windowRects: []
 
+    // The roles update() reads. Moves and resizes count only while it looks
+    // for windows under the wisp, which a window dragged there can be.
     readonly property var watchedRoles: [TaskManager.AbstractTasksModel.IsActive,
         TaskManager.AbstractTasksModel.IsFullScreen, TaskManager.AbstractTasksModel.IsMinimized,
-        TaskManager.AbstractTasksModel.ScreenGeometry]
+        TaskManager.AbstractTasksModel.ScreenGeometry].concat(watchCovered
+        ? [TaskManager.AbstractTasksModel.Geometry, TaskManager.AbstractTasksModel.IsMaximized,
+           TaskManager.AbstractTasksModel.IsWindow]
+        : [])
 
     function update(): void {
         updateFullScreen();
@@ -130,8 +135,8 @@ QtObject {
         activity: watch.activityInfo.currentActivity
 
         onActiveTaskChanged: Qt.callLater(watch.update)
-        // Only the roles update() reads: not titles or moves, which change
-        // all the time.
+        // Only the roles update() reads: not titles, which change all the
+        // time, nor moves unless they matter (watchedRoles).
         onDataChanged: (topLeft, bottomRight, roles) => {
             if (!roles || roles.length === 0 || roles.some(role => watch.watchedRoles.includes(role))) {
                 Qt.callLater(watch.update);
