@@ -20,6 +20,8 @@ QtObject {
         trackPosition: controller.window.wisp.expanded
     }
 
+    property PlayerWindows playerWindows: PlayerWindows {}
+
     property WispWindow window: WispWindow {
         wisp.accentColor: controller.accentColor
         wisp.mediaActive: controller.media.active
@@ -48,9 +50,7 @@ QtObject {
             controller.media.next();
         }
         function onActivated(): void {
-            if (controller.media.player?.canRaise) {
-                controller.media.player.Raise();
-            }
+            controller.playerWindows.raise(controller.media.player);
         }
     }
 }

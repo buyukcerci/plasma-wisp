@@ -25,8 +25,9 @@ find_package(Plasma ${PLASMA_MIN_VERSION} REQUIRED)
 # Needed at runtime only; checked here so a missing package shows up early.
 ecm_find_qmlmodule(org.kde.layershell 1.0)
 ecm_find_qmlmodule(org.kde.kirigami)
-# From plasma-workspace: Plasma's MPRIS model.
+# From plasma-workspace: Plasma's MPRIS model and task model.
 ecm_find_qmlmodule(org.kde.plasma.private.mpris)
+ecm_find_qmlmodule(org.kde.taskmanager)
 
 add_subdirectory(src)
 
