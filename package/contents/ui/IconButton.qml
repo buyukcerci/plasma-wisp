@@ -6,7 +6,7 @@
 import QtQuick
 
 /*
- * A round, 30 px button with an icon, as in docs/mockup.
+ * A round button with an icon, 30 px by default, as in docs/mockup.
  */
 Item {
     id: button
@@ -14,11 +14,12 @@ Item {
     property alias iconName: icon.name
     property real iconSize: 14
     property string text
+    property real size: 30
 
     signal clicked()
 
-    width: 30
-    height: 30
+    width: size
+    height: size
     opacity: enabled ? 1 : 0.4
 
     Accessible.role: Accessible.Button

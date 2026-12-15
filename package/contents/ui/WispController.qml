@@ -9,7 +9,9 @@ import org.kde.kirigami as Kirigami
 
 /*
  * Connects the activity sources to the wisp's window: what the wisp shows,
- * what its buttons do, and its accent color.
+ * what its buttons do, and its accent color. The sources are the music
+ * (MediaSource), KDE jobs such as file copies (JobSource), the progress apps
+ * report such as a browser's downloads (AppProgressSource).
  *
  * The accent is taken from the playing track's cover art, or is the system
  * accent when there is no music, no cover, or the cover is too grey to give
@@ -66,6 +68,18 @@ QtObject {
         player: controller.media.player
     }
 
+    property JobSource jobs: JobSource {
+        raiseApp: (desktopEntry, appName) => controller.playerWindows.raiseApp(desktopEntry, appName)
+    }
+
+    property AppProgressSource appProgress: AppProgressSource {
+        appName: desktopEntry => controller.playerWindows.appName(desktopEntry)
+        raiseApp: (desktopEntry, appName) => controller.playerWindows.raiseApp(desktopEntry, appName)
+    }
+
+    // All jobs, newest first.
+    readonly property var activities: jobs.items.concat(appProgress.items).sort((a, b) => b.since - a.since)
+
     property Kirigami.ImageColors artColors: Kirigami.ImageColors {
         source: controller.window.wisp.coverItem
         onPaletteChanged: controller.takeArtAccent()
@@ -84,6 +98,7 @@ QtObject {
         wisp.mediaCanPlayPause: controller.media.canPlayPause
         wisp.mediaCanPrevious: controller.media.canPrevious
         wisp.mediaCanNext: controller.media.canNext
+        wisp.activities: controller.activities
     }
 
     property Connections wispConnections: Connections {

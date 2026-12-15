@@ -10,7 +10,8 @@ import org.kde.taskmanager as TaskManager
 import io.github.buyukcerci.plasmawisp.private as Private
 
 /*
- * Brings a media player's window to the front.
+ * Brings a media player's window to the front, or any app's (raiseApp()):
+ * the owner of a file copy or a download.
  *
  * On Wayland an app's own MPRIS Raise is usually refused by the compositor's
  * focus stealing prevention (browsers don't even try), so the window is
@@ -131,8 +132,9 @@ QtObject {
     }
 
     // The player's best window as { index, owner, title, remembered, time },
-    // or null. Each is compared by those fields in that order.
-    function bestWindow(player: var): var {
+    // or null. Each is compared by those fields in that order. Without
+    // remember, the window remembered for the track counts for nothing.
+    function bestWindow(player: var, remember: bool): var {
         const keys = ["owner", "title", "remembered", "time"];
         let best = null;
         for (let row = 0; row < windows.tasks.rowCount(); ++row) {
@@ -149,7 +151,7 @@ QtObject {
                 index: index,
                 owner: owner,
                 title: titleMatch(player, index) >= 0.5 ? 1 : 0,
-                remembered: windows.rememberedWindow.length > 0
+                remembered: remember && windows.rememberedWindow.length > 0
                             && windowKey(index) === windows.rememberedWindow ? 1 : 0,
                 time: lastActivated ? new Date(lastActivated).getTime() : 0,
             };
@@ -166,7 +168,7 @@ QtObject {
         if (!windows.player || normalized(windows.player.track).length < 3) {
             return;
         }
-        const best = bestWindow(windows.player);
+        const best = bestWindow(windows.player, true);
         if (best && best.title) {
             windows.rememberedWindow = windowKey(best.index);
         }
@@ -177,7 +179,7 @@ QtObject {
         if (!player) {
             return;
         }
-        const best = bestWindow(player);
+        const best = bestWindow(player, true);
         const about = `${player.identity} (desktop entry "${player.desktopEntry}", pids ${player.instancePid}/${player.kdePid})`;
         if (best) {
             console.info(`plasma-wisp: raising a window of ${about}:`,
@@ -192,6 +194,31 @@ QtObject {
                 player.Raise();
             }
         }
+    }
+
+    // An app known only by its desktop entry and name (whoever runs a file
+    // copy or a download), in the shape ownership() and bestWindow() take.
+    function appAsPlayer(desktopEntry: string, appName: string): var {
+        return { instancePid: 0, kdePid: 0, desktopEntry: desktopEntry, identity: appName, track: "", artist: "" };
+    }
+
+    // The name the task manager shows for an app, or "" if none of its
+    // windows is open.
+    function appName(desktopEntry: string): string {
+        const best = bestWindow(appAsPlayer(desktopEntry, ""), false);
+        return best && best.owner >= 3 ? String(roleData(best.index, TaskManager.AbstractTasksModel.AppName) || "") : "";
+    }
+
+    // Brings the most recently used window of an app to the front. Returns
+    // whether there was one.
+    function raiseApp(desktopEntry: string, appName: string): bool {
+        const best = bestWindow(appAsPlayer(desktopEntry, appName), false);
+        if (!best) {
+            console.warn(`plasma-wisp: no window found for ${appName} (desktop entry "${desktopEntry}")`);
+            return false;
+        }
+        windows.tasks.requestActivate(best.index);
+        return true;
     }
 
     // Look for the track's window when the track or a window title changes.

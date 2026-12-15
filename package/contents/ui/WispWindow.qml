@@ -25,9 +25,10 @@ Window {
     // The wisp inside, to set what it shows and connect to its signals.
     readonly property alias wisp: wisp
 
-    // Room for the expanded wisp (see docs/mockup): 400 x 124 plus its glow.
+    // Room for the largest wisp, the list of three activities (420 x 260),
+    // plus its glow.
     width: 480
-    height: 200
+    height: 320
     color: "transparent"
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
 

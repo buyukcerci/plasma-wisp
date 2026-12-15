@@ -16,10 +16,18 @@ import QtQuick.Effects
  *   play/pause. Hovering it expands the capsule with the cover, artist,
  *   progress and previous/next. Clicking the capsule asks to show the
  *   player (activated()).
+ * - Jobs (file copies, downloads): the capsule shows the newest one, and a
+ *   trail of light runs along its edge as far as the work has got. With
+ *   music playing too, the music stays and a chip shows the job. Hovering
+ *   shows the job's details, or a list when more than one thing runs.
+ *   Clicking a job opens where its files go or raises its app.
+ * - Notifications: a short glow around the wisp and a shimmer across it
+ *   (pulse()), then back to what it showed.
  *
  * At rest nothing animates. The glows are static effects that only render
- * again while the shape changes; the only thing that moves for long is the
- * small bar meter while music plays.
+ * again while the shape changes; the only things that move for long are the
+ * small bar meter while music plays and the trail when a job's progress
+ * changes.
  *
  * The wisp's size is the size it is heading for, not the animated one, so the
  * window and its input region follow the target shape right away.
@@ -42,14 +50,46 @@ Item {
     property bool mediaCanPrevious: false
     property bool mediaCanNext: false
 
+    // Jobs in progress (ActivityItems), newest first.
+    property var activities: []
+
     signal playPauseRequested()
     signal previousRequested()
     signal nextRequested()
     // The capsule body was clicked.
     signal activated()
 
+    readonly property bool jobsActive: activities.length > 0
+    readonly property bool active: mediaActive || jobsActive
+    // The newest job.
+    readonly property var job: jobsActive ? activities[0] : null
+
     readonly property bool hovered: hoverHandler.hovered
-    readonly property bool expanded: hovered && mediaActive
+    readonly property bool expanded: hovered && active
+
+    // What the capsule shows: "line", "media", "job" or "both" (music with a
+    // job chip); expanded: "media", "job" or "list".
+    readonly property string collapsedMode: !active ? "line" : !jobsActive ? "media" : !mediaActive ? "job" : "both"
+    readonly property string expandedMode: !jobsActive ? "media" : (!mediaActive && activities.length === 1) ? "job" : "list"
+
+    // How far all running jobs are together, 0 to 1 (an average, as in
+    // Plasma's notifications), or -1 when none tells.
+    readonly property real progress: {
+        const running = activities.filter(item => !item.ended && item.percent >= 0);
+        if (running.length > 0) {
+            return running.reduce((sum, item) => sum + item.percent, 0) / running.length / 100;
+        }
+        if (activities.length > 0 && activities.every(item => item.ended)) {
+            return activities.some(item => item.status === "done") ? 1 : -1;
+        }
+        return -1;
+    }
+    readonly property bool allPaused: jobsActive && activities.every(item => item.paused || item.ended)
+
+    // Glows once (a notification arrived).
+    function pulse(): void {
+        pulseAnimation.restart();
+    }
 
     // The loaded cover art, for picking an accent color from it, and its
     // Image.status.
@@ -60,8 +100,30 @@ Item {
     // larger than the shape, so the thin line is easy to hit.
     readonly property rect hitRect: Qt.rect(x - 8, 0, width + 16, y + height + 10)
 
-    width: !mediaActive ? (hovered ? 220 : 160) : (expanded ? 400 : 300)
-    height: !mediaActive ? 4 : (expanded ? 124 : 40)
+    width: {
+        if (!active) {
+            return hovered ? 220 : 160;
+        }
+        if (!expanded) {
+            return collapsedMode === "both" ? 340 : 300;
+        }
+        return expandedMode === "list" ? 420 : 400;
+    }
+    height: {
+        if (!active) {
+            return 4;
+        }
+        if (!expanded) {
+            return 40;
+        }
+        switch (expandedMode) {
+        case "media":
+            return 124;
+        case "job":
+            return 112;
+        }
+        return activityList.rowsHeight(activityList.rowCount, activityList.more);
+    }
 
     // The animated outline everything else follows: the line, the capsule
     // and the expanded capsule are all this one shape.
@@ -101,7 +163,7 @@ Item {
         width: shape.width
         height: shape.height + 8
         radius: height / 2
-        opacity: wisp.mediaActive ? 0 : wisp.hovered ? 0.7 : 0.45
+        opacity: wisp.active ? 0 : wisp.hovered ? 0.7 : 0.45
         visible: opacity > 0
 
         gradient: Gradient {
@@ -131,7 +193,7 @@ Item {
     Rectangle {
         anchors.fill: shape
         radius: shape.radius
-        opacity: wisp.mediaActive ? 0 : wisp.hovered ? 1 : 0.85
+        opacity: wisp.active ? 0 : wisp.hovered ? 1 : 0.85
         visible: opacity > 0
 
         gradient: Gradient {
@@ -168,7 +230,7 @@ Item {
         color: Qt.rgba(11 / 255, 13 / 255, 19 / 255, 0.95)
         border.width: 1
         border.color: Qt.alpha(wisp.accentColor, 0.35)
-        opacity: wisp.mediaActive ? 1 : 0
+        opacity: wisp.active ? 1 : 0
         visible: opacity > 0
 
         layer.enabled: true
@@ -188,12 +250,63 @@ Item {
         }
     }
 
-    // A click on the capsule body (outside its buttons).
+    // The glow when a notification arrives: a ring that breathes twice
+    // around the shape (docs/mockup).
+    Rectangle {
+        id: halo
+
+        anchors.centerIn: shape
+        width: shape.width + 10
+        height: shape.height + 10
+        radius: shape.radius + 5
+        color: "transparent"
+        border.width: 1
+        border.color: Qt.alpha(wisp.accentColor, 0.6)
+        opacity: 0
+        visible: opacity > 0
+
+        layer.enabled: visible
+        layer.effect: MultiEffect {
+            autoPaddingEnabled: true
+            shadowEnabled: true
+            shadowColor: wisp.accentColor
+            shadowBlur: 1.0
+            shadowOpacity: 0.9
+            shadowHorizontalOffset: 0
+            shadowVerticalOffset: 0
+            blurMax: 26
+        }
+    }
+
+    // The trail of light along the edge, for jobs.
+    ProgressTrail {
+        anchors.fill: shape
+        radius: shape.radius
+        color: wisp.accentColor
+        progress: wisp.progress
+        paused: wisp.allPaused
+        opacity: wisp.jobsActive ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity {
+            NumberAnimation { duration: 350 }
+        }
+    }
+
+    // A click on the capsule body (outside its buttons): the music, unless
+    // the capsule shows a job alone.
     MouseArea {
         anchors.fill: shape
-        enabled: wisp.mediaActive
+        enabled: wisp.active
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onClicked: wisp.activated()
+        onClicked: {
+            const showsJob = wisp.expanded ? wisp.expandedMode === "job" : wisp.collapsedMode === "job";
+            if (showsJob && wisp.job) {
+                wisp.job.activateRequested();
+            } else if (wisp.mediaActive) {
+                wisp.activated();
+            }
+        }
     }
 
     Item {
@@ -202,18 +315,53 @@ Item {
 
         MediaCompact {
             anchors.fill: parent
-            shown: wisp.mediaActive && !wisp.expanded
+            shown: !wisp.expanded && (wisp.collapsedMode === "media" || wisp.collapsedMode === "both")
             accentColor: wisp.accentColor
             artUrl: wisp.mediaArtUrl
             title: wisp.mediaTitle
             playing: wisp.mediaPlaying
             canPlayPause: wisp.mediaCanPlayPause
+            jobIcon: wisp.job?.status === "done" ? "check" : (wisp.job?.iconName ?? "folder")
+            jobText: (wisp.job?.percent ?? -1) >= 0 ? qsTr("%1%").arg(Math.round(wisp.job.percent)) : ""
+            onPlayPauseRequested: wisp.playPauseRequested()
+        }
+
+        JobCompact {
+            anchors.fill: parent
+            shown: !wisp.expanded && wisp.collapsedMode === "job"
+            accentColor: wisp.accentColor
+            item: wisp.job
+            others: wisp.activities.length - 1
+        }
+
+        JobExpanded {
+            anchors.fill: parent
+            shown: wisp.expanded && wisp.expandedMode === "job"
+            accentColor: wisp.accentColor
+            item: wisp.job
+        }
+
+        ActivityList {
+            id: activityList
+
+            anchors.fill: parent
+            shown: wisp.expanded && wisp.expandedMode === "list"
+            accentColor: wisp.accentColor
+            items: wisp.activities
+            mediaShown: wisp.mediaActive
+            mediaArtUrl: wisp.mediaArtUrl
+            mediaTitle: wisp.mediaTitle
+            mediaArtist: wisp.mediaArtist
+            mediaPlayerName: wisp.mediaPlayerName
+            mediaPlaying: wisp.mediaPlaying
+            mediaCanPlayPause: wisp.mediaCanPlayPause
+            onMediaActivated: wisp.activated()
             onPlayPauseRequested: wisp.playPauseRequested()
         }
 
         MediaExpanded {
             anchors.fill: parent
-            shown: wisp.expanded
+            shown: wisp.expanded && wisp.expandedMode === "media"
             accentColor: wisp.accentColor
             artUrl: wisp.mediaArtUrl
             title: wisp.mediaTitle
@@ -228,6 +376,52 @@ Item {
             onPlayPauseRequested: wisp.playPauseRequested()
             onPreviousRequested: wisp.previousRequested()
             onNextRequested: wisp.nextRequested()
+        }
+    }
+
+    // The shimmer that crosses the shape when a notification arrives.
+    Item {
+        anchors.fill: shape
+        clip: true
+        visible: pulseAnimation.running
+
+        Rectangle {
+            id: shimmer
+
+            width: Math.max(24, parent.width * 0.4)
+            height: parent.height
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0) }
+                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, wisp.active ? 0.16 : 0.9) }
+                GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
+            }
+        }
+    }
+
+    ParallelAnimation {
+        id: pulseAnimation
+
+        SequentialAnimation {
+            loops: 2
+            ParallelAnimation {
+                NumberAnimation { target: halo; property: "opacity"; from: 0; to: 1; duration: 600; easing.type: Easing.InOutSine }
+                NumberAnimation { target: halo; property: "scale"; from: 1; to: 1.05; duration: 600; easing.type: Easing.InOutSine }
+            }
+            ParallelAnimation {
+                NumberAnimation { target: halo; property: "opacity"; to: 0; duration: 600; easing.type: Easing.InOutSine }
+                NumberAnimation { target: halo; property: "scale"; to: 1; duration: 600; easing.type: Easing.InOutSine }
+            }
+        }
+        SequentialAnimation {
+            NumberAnimation {
+                target: shimmer
+                property: "x"
+                from: -shimmer.width * 1.2
+                to: shape.width + shimmer.width * 0.2
+                duration: 1100
+                easing.type: Easing.OutCubic
+            }
         }
     }
 
