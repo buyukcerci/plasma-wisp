@@ -51,7 +51,7 @@ it has to be built on, or for, the user's system.
 - The PKGBUILD's `license` uses SPDX ids (`GPL-2.0-or-later`).
 - Dependencies (Arch package names): `qt6-base`, `qt6-declarative`,
   `libplasma`, `plasma-workspace` (Plasma's MPRIS, task and notification
-  models), `layer-shell-qt`, `kirigami`, `kcmutils`, `kdeclarative`
+  models), `kio`, `kservice`, `layer-shell-qt`, `kirigami`, `kcmutils`, `kdeclarative`
   (`org.kde.kquickcontrols`); build: `cmake`, `extra-cmake-modules`.
 - The QML module may need a rebuild after a Qt minor update; see
   [packaging/README.md](../packaging/README.md).

@@ -37,7 +37,7 @@ jobs:
       - name: Install
         run: |
           pacman -Syu --noconfirm --needed git gcc make cmake extra-cmake-modules libplasma kwin plasma-workspace \
-            plasma-activities kirigami layer-shell-qt kwindowsystem kcmutils kdeclarative qt6-wayland pyside6 \
+            plasma-activities kirigami kio kservice layer-shell-qt kwindowsystem kcmutils kdeclarative qt6-wayland pyside6 \
             python-dbus python-gobject mesa dbus
       - uses: actions/checkout@v4
       - name: Build and install the plasmoid

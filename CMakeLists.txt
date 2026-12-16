@@ -21,6 +21,7 @@ include(FeatureSummary)
 
 find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS DBus Gui Qml Quick)
 find_package(Plasma ${PLASMA_MIN_VERSION} REQUIRED)
+find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS KIO Service)
 
 # Needed at runtime only; checked here so a missing package shows up early.
 ecm_find_qmlmodule(org.kde.layershell 1.0)
