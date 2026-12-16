@@ -42,9 +42,24 @@ QtObject {
     readonly property bool showingDesktop: KWindowSystem.showingDesktop
 
     readonly property bool fullScreen: enabled && activeFullScreen && !showingDesktop
-    readonly property bool covered: watchCovered && !showingDesktop && zone.width > 0
-        && windowRects.some(r => r.x < zone.x + zone.width && r.x + r.width > zone.x
-                                 && r.y < zone.y + zone.height && r.y + r.height > zone.y)
+    readonly property bool covered: watchCovered && !showingDesktop && coveringWindows.length > 0
+    // The windows that reach into the wisp's spot.
+    readonly property var coveringWindows: zone.width > 0
+        ? windowRects.filter(r => r.x < zone.x + zone.width && r.x + r.width > zone.x
+                                  && r.y < zone.y + zone.height && r.y + r.height > zone.y)
+        : []
+
+    // Says in the journal why the wisp steps aside, so a stray window can be
+    // found: journalctl --user -u plasma-plasmashell -f | grep plasma-wisp
+    onCoveredChanged: {
+        if (covered) {
+            console.info("plasma-wisp: stepping aside for", coveringWindows.map(r =>
+                `${r.appId || "?"} at ${r.x},${r.y} ${r.width}x${r.height}`).join("; "),
+                "- wisp spot", `${zone.x},${zone.y} ${zone.width}x${zone.height}`);
+        } else {
+            console.info("plasma-wisp: back out", showingDesktop ? "(desktop shown)" : "");
+        }
+    }
 
     // How far maximized windows on the wisp's screen stay from its top and
     // bottom edges, which is where panels are; -1 until one has been seen.
@@ -95,7 +110,8 @@ QtObject {
             if (!geometry || !(geometry.width > 0) || !onWispScreen(geometry)) {
                 continue;
             }
-            rects.push({ x: geometry.x, y: geometry.y, width: geometry.width, height: geometry.height });
+            rects.push({ x: geometry.x, y: geometry.y, width: geometry.width, height: geometry.height,
+                         appId: tasks.data(index, TaskManager.AbstractTasksModel.AppId) || "" });
             if (tasks.data(index, TaskManager.AbstractTasksModel.IsMaximized) === true && screenGeometry.width > 0) {
                 const above = Math.max(0, geometry.y - screenGeometry.y);
                 const below = Math.max(0, screenGeometry.y + screenGeometry.height - geometry.y - geometry.height);
@@ -108,7 +124,7 @@ QtObject {
             maximizedTop = top;
             maximizedBottom = bottom;
         }
-        const key = r => `${r.x},${r.y},${r.width},${r.height}`;
+        const key = r => `${r.appId}:${r.x},${r.y},${r.width},${r.height}`;
         if (rects.map(key).join(";") !== windowRects.map(key).join(";")) {
             windowRects = rects;
         }
