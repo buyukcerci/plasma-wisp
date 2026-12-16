@@ -253,11 +253,16 @@ plasmoidviewer -a io.github.buyukcerci.plasmawisp
 sudo cmake --build build --target uninstall
 ```
 
-### Preview without Plasma
+### Tests
 
-`tests/preview/` runs the wisp's QML against small stand-ins for Plasma's
-modules and a pretend player, saves a picture of each state and checks the
-behavior. See [tests/preview/README.md](tests/preview/README.md).
+- `tests/preview/` runs the wisp's QML against small stand-ins for Plasma's
+  modules and a pretend player, saves a picture of each state and checks
+  the behavior. See [tests/preview/README.md](tests/preview/README.md).
+- `tests/integration/` runs it with Plasma's real modules in a nested KWin:
+  real windows, real players over D-Bus, real covers. See
+  [tests/integration/README.md](tests/integration/README.md).
+
+GitHub runs both on every push and pull request.
 
 ### Debugging
 
