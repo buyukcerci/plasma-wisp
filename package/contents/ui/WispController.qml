@@ -201,6 +201,7 @@ QtObject {
             if (artUrl.length === 0) {
                 controller.hasArtAccent = false;
             }
+            console.info(`plasma-wisp: cover from ${player?.identity ?? "no player"}: ${artUrl.length > 0 ? artUrl : "none"}`);
         }
     }
 
@@ -383,6 +384,11 @@ QtObject {
             controller.calendar.dismiss();
         }
         function onCoverStatusChanged(): void {
+            const status = controller.window.wisp.coverStatus;
+            const names = ["none", "ready", "loading", "failed to load"];
+            if (status !== Image.Loading) {
+                console.info(`plasma-wisp: cover ${names[status] ?? status}: ${controller.media.artUrl}`);
+            }
             if (controller.window.wisp.coverStatus === Image.Ready) {
                 controller.artColors.update();
             } else if (controller.window.wisp.coverStatus === Image.Error) {
