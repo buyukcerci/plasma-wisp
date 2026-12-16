@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install
         run: |
           sudo apt-get update
@@ -22,7 +22,7 @@ jobs:
           pip install PySide6==6.12.1
       - name: Run
         run: xvfb-run -a -s "-screen 0 1920x1080x24" python3 tests/preview/preview.py preview-out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: preview-pictures
@@ -39,15 +39,17 @@ jobs:
           pacman -Syu --noconfirm --needed git gcc make cmake extra-cmake-modules libplasma kwin plasma-workspace \
             plasma-activities kirigami layer-shell-qt kwindowsystem kcmutils kdeclarative qt6-wayland pyside6 \
             python-dbus python-gobject mesa dbus
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Build and install the plasmoid
         run: |
           cmake -B build -DCMAKE_INSTALL_PREFIX=/usr
           cmake --build build
           cmake --install build
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
       - name: Run
         run: tests/integration/run.sh realkde-out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: realkde-pictures

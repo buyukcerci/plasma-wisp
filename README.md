@@ -255,6 +255,9 @@ sudo cmake --build build --target uninstall
 
 ### Tests
 
+- `tests/unit/` checks the text and calendar helpers (`format.js`,
+  `events.js`), the launcher model, and that the version is the same in
+  every file. Run them with `ctest --test-dir build` after building.
 - `tests/preview/` runs the wisp's QML against small stand-ins for Plasma's
   modules and a pretend player, saves a picture of each state and checks
   the behavior. See [tests/preview/README.md](tests/preview/README.md).
@@ -262,7 +265,7 @@ sudo cmake --build build --target uninstall
   real windows, real players over D-Bus, real covers. See
   [tests/integration/README.md](tests/integration/README.md).
 
-GitHub runs both on every push and pull request.
+GitHub runs all three on every push and pull request.
 
 ### Debugging
 

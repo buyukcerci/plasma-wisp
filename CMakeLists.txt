@@ -35,6 +35,10 @@ ecm_find_qmlmodule(org.kde.notificationmanager)
 
 add_subdirectory(src)
 
+if(BUILD_TESTING)
+    add_subdirectory(tests/unit)
+endif()
+
 plasma_install_package(package io.github.buyukcerci.plasmawisp)
 
 install(FILES icons/io.github.buyukcerci.plasmawisp.svg
