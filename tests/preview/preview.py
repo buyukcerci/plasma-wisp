@@ -592,6 +592,17 @@ def main():
     ok, why = cover_shown(ORANGE)
     check(ok and accent_is(ORANGE) and wisp.property("mediaTitle") == "Duvet",
           f"integration player for that browser: its cover and title ({why}, {wisp.property('mediaTitle')})")
+    # The integration stays on a paused tab while another tab plays.
+    integration.set(playbackStatus=PAUSED)
+    wait(1000)
+    ok, why = cover_shown(GREY)
+    check(ok and wisp.property("mediaTitle") == "Duvet - YouTube",
+          f"integration paused, the browser's own plays: the browser's own ({why}, {wisp.property('mediaTitle')})")
+    brave_own.set(playbackStatus=PAUSED)
+    wait(1000)
+    check(wisp.property("mediaTitle") == "Duvet", f"both paused: the integration's again ({wisp.property('mediaTitle')})")
+    integration.set(playbackStatus=PLAYING)
+    brave_own.set(playbackStatus=PLAYING)
     mpris_test.setProperty("players", [brave_own])
     wait(1000)
     ok, why = cover_shown(GREY)

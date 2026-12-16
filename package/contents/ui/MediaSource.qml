@@ -37,14 +37,19 @@ QtObject {
     // can stay on it (seen with Brave, December 2026), and the browser's
     // own player gives the browser's icon as the cover. So when the choice
     // is a browser's own player, the integration's player for that browser
-    // is taken instead: it has the page's real cover and title.
+    // is taken instead: it has the page's real cover and title. Not when the
+    // browser's own player plays and the integration's does not, though: the
+    // integration can stay on a paused tab while another tab plays (a stream
+    // whose player it does not see), and then the browser's own is right.
     readonly property var player: {
         const chosen = source.mpris2Model.currentPlayer ?? null;
         const pid = chosen?.instancePid ?? 0;
         if (pid > 0 && (chosen?.kdePid ?? 0) === 0) {
             for (let i = 0; i < source.players.count; ++i) {
                 const other = source.players.objectAt(i)?.container ?? null;
-                if (other && other !== chosen && other.kdePid === pid) {
+                if (other && other !== chosen && other.kdePid === pid
+                        && (other.playbackStatus === Mpris.PlaybackStatus.Playing
+                            || chosen.playbackStatus !== Mpris.PlaybackStatus.Playing)) {
                     return other;
                 }
             }
