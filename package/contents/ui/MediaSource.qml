@@ -4,6 +4,7 @@
 */
 
 import QtQuick
+import QtQml.Models
 
 import org.kde.plasma.private.mpris as Mpris
 
@@ -29,7 +30,27 @@ QtObject {
     property int pausedTimeout: 0
 
     // The current player (a PlayerContainer), or null when nothing plays.
-    readonly property var player: source.mpris2Model.currentPlayer
+    //
+    // With Plasma Browser Integration a browser shows up twice: as its own
+    // player and as the integration's, whose kdePid names the browser.
+    // Plasma hides the browser's own player then, but its automatic choice
+    // can stay on it (seen with Brave, December 2026), and the browser's
+    // own player gives the browser's icon as the cover. So when the choice
+    // is a browser's own player, the integration's player for that browser
+    // is taken instead: it has the page's real cover and title.
+    readonly property var player: {
+        const chosen = source.mpris2Model.currentPlayer ?? null;
+        const pid = chosen?.instancePid ?? 0;
+        if (pid > 0 && (chosen?.kdePid ?? 0) === 0) {
+            for (let i = 0; i < source.players.count; ++i) {
+                const other = source.players.objectAt(i)?.container ?? null;
+                if (other && other !== chosen && other.kdePid === pid) {
+                    return other;
+                }
+            }
+        }
+        return chosen;
+    }
 
     readonly property int playbackStatus: player?.playbackStatus ?? 0
     readonly property bool playing: playbackStatus === Mpris.PlaybackStatus.Playing
@@ -116,6 +137,9 @@ QtObject {
         }
     }
     onPlayerChanged: {
+        if (player) {
+            console.info(`plasma-wisp: player ${player.identity} (pid ${player.instancePid}${player.kdePid > 0 ? `, for browser pid ${player.kdePid}` : ""})`);
+        }
         pausedLong = false;
         syncPosition();
     }
@@ -127,6 +151,15 @@ QtObject {
     Component.onCompleted: updateActive()
 
     property Mpris.Mpris2Model mpris2Model: Mpris.Mpris2Model {}
+
+    // Every player in the list, to find a browser's integration player.
+    property Instantiator players: Instantiator {
+        model: source.mpris2Model
+        delegate: QtObject {
+            required property var model
+            readonly property var container: model.container ?? null
+        }
+    }
 
     property Connections playerConnections: Connections {
         target: source.player

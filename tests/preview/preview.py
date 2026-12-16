@@ -571,6 +571,32 @@ def main():
     browser_player.set(length=9223372036854775807.0, position=346000000.0)
     wait(300)
     check(wisp.property("mediaLength") == 0, f"live stream: no length, no progress ({wisp.property('mediaLength')})")
+    # Plasma's choice stays on a browser's own player, which gives the
+    # browser's icon as the cover, while Plasma Browser Integration plays the
+    # same tab for that browser: the integration's player is used.
+    brave_own = FakePlayer()
+    brave_own.set(track="Duvet - YouTube", artist="", identity="Brave Origin", desktopEntry="brave-origin",
+                  instancePid=2417, artUrl=server.url("grey.png"), playbackStatus=PLAYING)
+    integration = FakePlayer()
+    integration.set(track="Duvet", artist="Boa", identity="Brave Origin",
+                    desktopEntry="org.kde.plasma.browser_integration.host", instancePid=45148, kdePid=0,
+                    artUrl=server.url("orange.png"), playbackStatus=PLAYING)
+    mpris_test.setProperty("players", [brave_own, integration])
+    mpris_test.setProperty("player", brave_own)
+    wait(1000)
+    ok, why = cover_shown(GREY)
+    check(ok and wisp.property("mediaTitle") == "Duvet - YouTube",
+          f"browser's own player, integration for another browser: own cover ({why})")
+    integration.set(kdePid=2417)
+    wait(1000)
+    ok, why = cover_shown(ORANGE)
+    check(ok and accent_is(ORANGE) and wisp.property("mediaTitle") == "Duvet",
+          f"integration player for that browser: its cover and title ({why}, {wisp.property('mediaTitle')})")
+    mpris_test.setProperty("players", [brave_own])
+    wait(1000)
+    ok, why = cover_shown(GREY)
+    check(ok and wisp.property("mediaTitle") == "Duvet - YouTube", f"integration gone: the browser's own again ({why})")
+    mpris_test.setProperty("players", [])
     check(any(r.endswith("teal.png") for r in server.requests), "the web covers came from the server")
     mpris_test.setProperty("player", None)
     player.set(track="Midnight Drive", artist="Lumen Coast", artUrl=local_cover, playbackStatus=STOPPED)
