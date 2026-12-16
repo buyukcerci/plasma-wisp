@@ -20,10 +20,14 @@ with xvfb-run:
     xvfb-run -a python3 tests/preview/preview.py /tmp/wisp-preview
 """
 
+import http.server
+import os
 import re
 import shutil
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 from PySide6.QtCore import (Property, QDateTime, QEventLoop, QObject, QPoint, QPointF, QRect, QRectF, Qt, QTime,
@@ -154,16 +158,92 @@ def copy_ui(dest):
     window.write_text(text)
 
 
-def make_cover(path):
-    """A warm, orange cover with a darker corner."""
+# Covers: two halves of the same hue, so a cover is told from the flat square
+# the capsule shows while it has none (CoverArt's placeholder).
+ORANGE = ("#ff9a3c", "#b8401a")
+TEAL = ("#2ec4b6", "#0b6e66")
+PURPLE = ("#b06cff", "#4b1d8f")
+GREY = ("#9a9a9a", "#3a3a3a")
+
+
+def make_cover(path, halves=ORANGE):
+    """A square cover, its left half one shade and its right half another."""
     image = QImage(256, 256, QImage.Format_RGB32)
     painter = QPainter(image)
-    gradient = QLinearGradient(0, 0, 256, 256)
-    gradient.setColorAt(0, QColor("#ffb36b"))
-    gradient.setColorAt(1, QColor("#b8401a"))
-    painter.fillRect(image.rect(), gradient)
+    painter.fillRect(0, 0, 128, 256, QColor(halves[0]))
+    painter.fillRect(128, 0, 128, 256, QColor(halves[1]))
     painter.end()
     image.save(str(path))
+
+
+def cover_hue(halves):
+    """The hue of a cover's colors together, 0..1."""
+    a, b = QColor(halves[0]), QColor(halves[1])
+    return QColor((a.red() + b.red()) // 2, (a.green() + b.green()) // 2, (a.blue() + b.blue()) // 2).hslHueF()
+
+
+class ColorAnalyzer(QObject):
+    """Works out an image's colors roughly as Kirigami.ImageColors does, for
+    the stand-in ImageColors: the pixels are grouped by hue (grey apart), the
+    most common group gives the dominant color and the most colorful of the
+    common ones the highlight. A transparent image has no palette."""
+
+    @Slot("QVariant", result="QVariantMap")
+    def analyze(self, image):
+        if not isinstance(image, QImage) or image.isNull():
+            return {}
+        image = image.convertToFormat(QImage.Format_ARGB32)
+        groups = {}
+        total = 0
+        for y in range(0, image.height(), 2):
+            for x in range(0, image.width(), 2):
+                c = image.pixelColor(x, y)
+                if c.alpha() < 128:
+                    continue
+                total += 1
+                key = "grey" if c.hslSaturationF() < 0.15 else int(max(0.0, c.hslHueF()) * 12) % 12
+                g = groups.setdefault(key, [0, 0, 0, 0])
+                g[0] += 1
+                g[1] += c.red()
+                g[2] += c.green()
+                g[3] += c.blue()
+        if total == 0:
+            return {}
+        found = sorted(((n, QColor(r // n, g // n, b // n)) for n, r, g, b in groups.values()),
+                       key=lambda pair: -pair[0])
+        common = [c for n, c in found if n >= total * 0.1] or [found[0][1]]
+        highlight = max(common, key=lambda c: c.hslSaturationF())
+        return {"palette": [c for _, c in found], "dominant": found[0][1], "highlight": highlight}
+
+
+class CoverServer:
+    """Serves covers over HTTP on localhost, as a browser's player gives a
+    web address for its art. A name that starts with "slow-" comes after
+    slow_ms; a missing file is a 404."""
+
+    def __init__(self, root):
+        server = self
+
+        class Handler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=str(root), **kwargs)
+
+            def do_GET(self):
+                server.requests.append(self.path)
+                if self.path.lstrip("/").startswith("slow-"):
+                    time.sleep(server.slow_ms / 1000)
+                super().do_GET()
+
+            def log_message(self, *args):
+                pass
+
+        self.requests = []
+        self.slow_ms = 700
+        self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def url(self, name):
+        return f"http://127.0.0.1:{self.httpd.server_port}/{name}"
 
 
 def main():
@@ -175,6 +255,8 @@ def main():
     cover = work / "cover.png"
     make_cover(cover)
 
+    # Covers come from a local server: no proxy in between.
+    os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
     app = QGuiApplication(sys.argv)
     notifications_stub.register()
     engine = QQmlApplicationEngine()
@@ -192,6 +274,8 @@ def main():
     tasks_test = engine.singletonInstance("org.kde.taskmanager", "TaskTest")
     colors_test = engine.singletonInstance("org.kde.kirigami", "ImageColorsTest")
     colors_test.setProperty("grabPath", str(out / "cover-grab.png"))
+    analyzer = ColorAnalyzer()
+    colors_test.setProperty("analyzer", analyzer)
 
     windows = [w for w in QGuiApplication.topLevelWindows() if isinstance(w, QQuickWindow)]
     check(len(windows) == 1, "one wisp window")
@@ -223,6 +307,48 @@ def main():
     def click(x, y):
         QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, QPoint(x, y))
 
+    def items(root=None):
+        root = root or window.contentItem()
+        for child in root.childItems():
+            yield child
+            yield from items(child)
+
+    def shown(item):
+        while item is not None:
+            if not item.isVisible() or item.opacity() < 0.5:
+                return False
+            item = item.parentItem()
+        return True
+
+    def accent_is(halves):
+        """Whether the accent is the cover's color, made to glow."""
+        color = QColor(wisp.property("accentColor"))
+        diff = abs(color.hslHueF() - cover_hue(halves))
+        return min(diff, 1 - diff) < 0.04 and color.hslSaturationF() >= 0.5
+
+    def cover_shown(halves):
+        """Whether every shown cover in the capsule draws this cover's two
+        halves, and at least one shows; with the reason when not."""
+        covers = [item for item in items() if item.metaObject().className().startswith("CoverArt") and shown(item)]
+        if not covers:
+            return False, "no cover shown"
+        picture = window.grabWindow()
+        for item in covers:
+            if not item.property("hasImage"):
+                return False, "placeholder: the image did not load"
+            for fx, half in ((0.25, halves[0]), (0.75, halves[1])):
+                p = item.mapToScene(QPointF(item.width() * fx, item.height() * 0.5))
+                seen = picture.pixelColor(round(p.x()), round(p.y()))
+                want = QColor(half)
+                if max(abs(seen.red() - want.red()), abs(seen.green() - want.green()),
+                       abs(seen.blue() - want.blue())) > 40:
+                    return False, f"drawn {seen.name()} where the cover is {half}"
+        return True, f"{len(covers)} shown"
+
+    def placeholder_shown():
+        covers = [item for item in items() if item.metaObject().className().startswith("CoverArt") and shown(item)]
+        return bool(covers) and not any(item.property("hasImage") for item in covers)
+
     wait(800)
     cx = window.width() // 2
 
@@ -251,8 +377,9 @@ def main():
     shot("3-playing")
     check(wisp.property("mediaActive"), "music: capsule shown")
     check(hit() == (cx - 150 - 8, 0, 316, 60), f"capsule input area {hit()}")
-    check(accent() == "#ff8a5b", f"accent from the cover art ({accent()})")
-    check((out / "cover-grab.png").exists(), "cover probe could be grabbed for its colors")
+    check(accent_is(ORANGE), f"accent from the cover art ({accent()})")
+    ok, why = cover_shown(ORANGE)
+    check(ok, f"the capsule draws the cover ({why})")
     playing_frames = frames_during(1000)
     check(playing_frames > 10, "playing: bar meter animates")
     # The meter steps 30 times a second, not once per screen refresh.
@@ -386,23 +513,70 @@ def main():
     wait(2000)
     check(not wisp.property("mediaActive"), "no player: line")
 
+    # Cover art the way players give it: a file, a web address, art that
+    # comes after the title, art that changes with the track, art that fails
+    # to load, a grey cover, and another player taking over. Each time the
+    # capsule has to draw the cover itself, not the placeholder, and take its
+    # color from the cover's pixels.
+    covers = work / "covers"
+    covers.mkdir()
+    for name, halves in (("teal.png", TEAL), ("slow-purple.png", PURPLE), ("grey.png", GREY),
+                         ("orange.png", ORANGE)):
+        make_cover(covers / name, halves)
+    server = CoverServer(covers)
+    local_cover = QUrl.fromLocalFile(str(cover)).toString()
+    player.set(track="Tide Pool", artist="Lumen Coast", artUrl=local_cover, playbackStatus=PLAYING)
+    mpris_test.setProperty("player", player)
+    wait(1300)
+    ok, why = cover_shown(ORANGE)
+    check(ok and accent_is(ORANGE), f"art from a file: drawn and colored ({why}, {accent()})")
+    player.set(track="Second Wind", artUrl=server.url("teal.png"))
+    wait(1000)
+    ok, why = cover_shown(TEAL)
+    check(ok, f"next track, art from a web address: drawn ({why})")
+    check(accent_is(TEAL), f"next track: the accent follows the new cover ({accent()})")
+    shot("8-art-web")
+    move(cx, 25)
+    wait(900)
+    ok, why = cover_shown(TEAL)
+    check(wisp.property("expanded") and ok, f"open: the large cover is drawn ({why})")
+    move(cx, 190)
+    wait(900)
+    # Browsers often send the title first and the art a moment later.
+    player.set(track="Late Light", artUrl="")
+    wait(300)
+    check(placeholder_shown() and accent() == "#3daee9", f"no art yet: placeholder, system accent ({accent()})")
+    player.set(artUrl=server.url("slow-purple.png"))
+    wait(server.slow_ms + 800)
+    ok, why = cover_shown(PURPLE)
+    check(ok and accent_is(PURPLE), f"art that comes after the title: drawn and colored ({why}, {accent()})")
+    player.set(track="Lost", artUrl=server.url("missing.png"))
+    wait(900)
+    check(placeholder_shown() and accent() == "#3daee9", f"art that fails to load: placeholder, system accent ({accent()})")
+    # The failed load is expected; its warnings are not the wisp's.
+    warnings[:] = [w for w in warnings if "missing.png" not in w]
+    player.set(track="Ash", artUrl=server.url("grey.png"))
+    wait(900)
+    ok, why = cover_shown(GREY)
+    check(ok and accent() == "#3daee9", f"grey cover: drawn, system accent ({why}, {accent()})")
+    # A browser's integration player takes over from the browser's own.
+    browser_player = FakePlayer()
+    browser_player.set(track="Live", artist="Channel", identity="Brave", artUrl=server.url("orange.png"),
+                       playbackStatus=PLAYING)
+    mpris_test.setProperty("player", browser_player)
+    wait(1000)
+    ok, why = cover_shown(ORANGE)
+    check(ok and accent_is(ORANGE), f"another player takes over: its cover ({why}, {accent()})")
+    check(any(r.endswith("teal.png") for r in server.requests), "the web covers came from the server")
+    mpris_test.setProperty("player", None)
+    player.set(track="Midnight Drive", artist="Lumen Coast", artUrl=local_cover, playbackStatus=STOPPED)
+    wait(2000)
+    check(not wisp.property("mediaActive"), "covers done: line")
+
     # Jobs, downloads and notifications.
     urls = UrlCatcher()
     QDesktopServices.setUrlHandler("file", urls, "open")
     launcher = engine.singletonInstance("io.github.buyukcerci.plasmawisp.private", "LauncherTest")
-
-    def items(root=None):
-        root = root or window.contentItem()
-        for child in root.childItems():
-            yield child
-            yield from items(child)
-
-    def shown(item):
-        while item is not None:
-            if not item.isVisible() or item.opacity() < 0.5:
-                return False
-            item = item.parentItem()
-        return True
 
     def buttons(icon):
         """The centers of the shown buttons with this icon."""
@@ -797,7 +971,7 @@ def main():
     reset()
 
     # The accent color.
-    check(accent() == "#ff8a5b", "accent from the cover by default")
+    check(accent_is(ORANGE), f"accent from the cover by default ({accent()})")
     settings(accentSource=1)
     check(accent() == "#3daee9", "system accent, even with a cover")
     settings(accentSource=2, customAccent=QColor("#e040a0"))
@@ -978,6 +1152,8 @@ def main():
     # Music comes out for a few seconds, then goes back to the line.
     play()
     check(collapsed() == "media" and hit()[2] == 316, f"tucked, music starts: it comes out {hit()}")
+    ok, why = cover_shown(ORANGE)
+    check(ok, f"tucked, music starts: its cover is drawn ({why})")
     shot("41-tucked-peek")
     wait(4000)
     check(tucked() and collapsed() == "line" and window.property("inputRect").width() == 0,
@@ -1057,8 +1233,68 @@ def main():
     check(not tucked(), "switched to an empty desktop: not tucked")
     under(maximized)
     check(tucked(), "and back: tucked")
-    tasks_test.setProperty("changeSignal", "dataChanged")
+    tasks_test.setProperty("changeSignal", "rows")
     under()
+    # One browser window through a working day, each change told the way
+    # Plasma's model tells it (rows come and go, data changes for one role),
+    # and each step checked on screen: the slim line at the edge taking no
+    # clicks, or the idle line taking the pointer again.
+    def looks():
+        r = window.property("inputRect")
+        if r.width() == 0 and wisp.property("height") == 2 and alpha_at(cx, 0) > 0 and alpha_at(cx, 12) < 60:
+            return "tucked"
+        if round(r.width()) == 176 and wisp.property("height") > 2 and alpha_at(cx, 12) > 200:
+            return "line"
+        return f"neither (height {wisp.property('height')}, input {hit()}, alpha {alpha_at(cx, 0)}/{alpha_at(cx, 12)})"
+
+    def day(what, expected, **brave):
+        brave = {"id": "brave", "appId": "brave-origin", "pid": 500, "lastActivated": 0, **maximized, **brave}
+        tasks_test.setProperty("windows", [] if brave.get("closed") else [brave])
+        wait(900)
+        seen = looks()
+        check(seen == expected, f"{what}: {expected} ({seen})")
+
+    def desktop(name, activity="activity-1"):
+        tasks_test.setProperty("currentDesktop", name)
+        tasks_test.setProperty("currentActivity", activity)
+
+    tasks_test.setProperty("sent", {})
+    day("a maximized window", "tucked")
+    day("minimized", "line", minimized=True)
+    day("restored", "tucked")
+    day("moved lower down", "line", geometry=QRect(300, 400, 900, 500), maximized=False)
+    day("maximized again", "tucked")
+    day("sent to desktop 2", "line", desktop="desktop-2")
+    desktop("desktop-2")
+    day("followed to desktop 2", "tucked", desktop="desktop-2")
+    desktop("desktop-1")
+    day("back on desktop 1, the window left on 2", "line", desktop="desktop-2")
+    day("on every desktop", "tucked", desktop="all")
+    desktop("desktop-1", "activity-2")
+    day("another activity", "line")
+    desktop("desktop-1")
+    day("back to its activity", "tucked")
+    kwindowsystem.setProperty("showingDesktop", True)
+    day("desktop shown", "line")
+    kwindowsystem.setProperty("showingDesktop", False)
+    day("desktop shown no more", "tucked")
+    day("closed", "line", closed=True)
+    sent = tasks_test.property("sent").toVariant() if hasattr(tasks_test.property("sent"), "toVariant") \
+        else tasks_test.property("sent")
+    check(sent.get("rowsRemoved", 0) >= 2 and sent.get("rowsInserted", 0) >= 2 and sent.get("dataChanged", 0) >= 2
+          and "layoutChanged" not in sent, f"the day came as rows and data changes, as in Plasma ({sent})")
+    # Two windows: the wisp waits for both to go.
+    tasks_test.setProperty("windows", [dict({"id": "a", "appId": "konsole", "pid": 1}, **maximized),
+                                       dict({"id": "b", "appId": "dolphin", "pid": 2}, **maximized)])
+    wait(900)
+    check(looks() == "tucked", f"two windows: tucked ({looks()})")
+    tasks_test.setProperty("windows", [dict({"id": "b", "appId": "dolphin", "pid": 2}, **maximized)])
+    wait(900)
+    check(looks() == "tucked", f"one of two closed: still tucked ({looks()})")
+    tasks_test.setProperty("windows", [])
+    wait(900)
+    check(looks() == "line", f"both closed: the line ({looks()})")
+
     # A full-screen video hides with the rest when the desktop is shown.
     under({"geometry": QRect(0, 0, 1920, 1080), "fullScreen": True})
     tasks_test.setProperty("active", 0)
