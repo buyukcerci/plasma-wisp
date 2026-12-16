@@ -567,6 +567,10 @@ def main():
     wait(1000)
     ok, why = cover_shown(ORANGE)
     check(ok and accent_is(ORANGE), f"another player takes over: its cover ({why}, {accent()})")
+    # A live stream: browsers report the largest 64-bit length.
+    browser_player.set(length=9223372036854775807.0, position=346000000.0)
+    wait(300)
+    check(wisp.property("mediaLength") == 0, f"live stream: no length, no progress ({wisp.property('mediaLength')})")
     check(any(r.endswith("teal.png") for r in server.requests), "the web covers came from the server")
     mpris_test.setProperty("player", None)
     player.set(track="Midnight Drive", artist="Lumen Coast", artUrl=local_cover, playbackStatus=STOPPED)

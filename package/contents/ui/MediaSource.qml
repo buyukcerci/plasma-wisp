@@ -48,8 +48,13 @@ QtObject {
     readonly property string artist: player?.artist ?? ""
     readonly property string playerName: player?.identity ?? ""
     readonly property string artUrl: player?.artUrl ?? ""
-    // Microseconds; 0 when unknown.
-    readonly property real length: player?.length ?? 0
+    // Microseconds; 0 when unknown. Browsers give a live stream the largest
+    // 64-bit length, hundreds of thousands of years, so anything past a few
+    // years is taken as unknown too, and the capsule shows no progress.
+    readonly property real length: {
+        const length = player?.length ?? 0;
+        return length > 0 && length < 1e14 ? length : 0;
+    }
     readonly property real rate: player?.rate ?? 1
     property real position: 0
 
