@@ -47,6 +47,8 @@ jobs:
           cmake --install build
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure
+      - name: QML lint (reports, doesn't fail on warnings)
+        run: /usr/lib/qt6/bin/qmllint -I build/bin package/contents/ui/*.qml package/contents/config/*.qml
       - name: Run
         run: tests/integration/run.sh realkde-out
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
