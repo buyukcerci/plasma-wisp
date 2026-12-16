@@ -1041,6 +1041,35 @@ def main():
     check(window.property("reservedSize") == 0 and tucked(), "step aside is the default")
     under()
     check(not tucked() and hit()[2] == 176, f"the window gone: the line takes the pointer again {hit()}")
+    # Showing the desktop hides the windows without minimizing them.
+    kwindowsystem = engine.singletonInstance("org.kde.kwindowsystem", "KWindowSystem")
+    under(maximized)
+    check(tucked(), "a maximized window again: tucked")
+    kwindowsystem.setProperty("showingDesktop", True)
+    wait(500)
+    check(not tucked() and hit()[2] == 176, f"desktop shown: not tucked, the line takes the pointer {hit()}")
+    kwindowsystem.setProperty("showingDesktop", False)
+    wait(500)
+    check(tucked(), "windows back: tucked again")
+    # A switch to an empty desktop may come only as a new layout.
+    tasks_test.setProperty("changeSignal", "layoutChanged")
+    under()
+    check(not tucked(), "switched to an empty desktop: not tucked")
+    under(maximized)
+    check(tucked(), "and back: tucked")
+    tasks_test.setProperty("changeSignal", "dataChanged")
+    under()
+    # A full-screen video hides with the rest when the desktop is shown.
+    under({"geometry": QRect(0, 0, 1920, 1080), "fullScreen": True})
+    tasks_test.setProperty("active", 0)
+    wait(500)
+    full = window.property("hidden")
+    kwindowsystem.setProperty("showingDesktop", True)
+    wait(500)
+    check(full and not window.property("hidden"), f"full screen hides it, desktop shown brings it back ({full})")
+    kwindowsystem.setProperty("showingDesktop", False)
+    tasks_test.setProperty("active", -1)
+    under()
 
     # Right-clicking the wisp asks for the settings.
     asked = []

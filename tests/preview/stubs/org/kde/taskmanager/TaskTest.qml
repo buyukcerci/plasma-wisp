@@ -8,4 +8,7 @@ QtObject {
     property int activated: -1
     // The row of the active window, or -1.
     property int active: -1
+    // The signal a change of windows comes with: "dataChanged" or
+    // "layoutChanged", as after a switch to another desktop.
+    property string changeSignal: "dataChanged"
 }

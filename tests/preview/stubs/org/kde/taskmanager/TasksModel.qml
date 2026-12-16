@@ -17,10 +17,18 @@ QtObject {
     signal dataChanged(var topLeft, var bottomRight, var roles)
     signal rowsInserted()
     signal rowsRemoved()
+    signal rowsMoved()
+    signal layoutChanged()
     signal modelReset()
     property Connections test: Connections {
         target: TaskTest
-        function onWindowsChanged() { model.dataChanged(null, null, []); }
+        function onWindowsChanged() {
+            if (TaskTest.changeSignal === "layoutChanged") {
+                model.layoutChanged();
+            } else {
+                model.dataChanged(null, null, []);
+            }
+        }
     }
     function rowCount() { return TaskTest.windows.length; }
     function index(row, column) { return { row: row, valid: row >= 0 && row < TaskTest.windows.length }; }

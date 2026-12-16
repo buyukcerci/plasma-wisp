@@ -5,6 +5,7 @@
 
 import QtQuick
 
+import org.kde.kwindowsystem
 import org.kde.taskmanager as TaskManager
 
 /*
@@ -15,6 +16,10 @@ import org.kde.taskmanager as TaskManager
  * - covered: a window on the current desktop and activity reaches into the
  *   wisp's spot (zone), such as a maximized browser whose tabs run along the
  *   top of the screen under the wisp.
+ *
+ * Neither holds while the desktop is shown (Meta+D, Peek at Desktop): that
+ * hides the windows without minimizing them, so the task model still lists
+ * them where they were.
  *
  * It reads Plasma's task model, and only looks again when the active window
  * or one of the windows changes; nothing polls.
@@ -33,8 +38,11 @@ QtObject {
     // window that overlaps it is under the wisp.
     property rect zone
 
-    readonly property bool fullScreen: enabled && activeFullScreen
-    readonly property bool covered: watchCovered && zone.width > 0
+    // Whether the desktop is shown, with every window hidden.
+    readonly property bool showingDesktop: KWindowSystem.showingDesktop
+
+    readonly property bool fullScreen: enabled && activeFullScreen && !showingDesktop
+    readonly property bool covered: watchCovered && !showingDesktop && zone.width > 0
         && windowRects.some(r => r.x < zone.x + zone.width && r.x + r.width > zone.x
                                  && r.y < zone.y + zone.height && r.y + r.height > zone.y)
 
@@ -144,6 +152,10 @@ QtObject {
         }
         onRowsInserted: Qt.callLater(watch.update)
         onRowsRemoved: Qt.callLater(watch.update)
+        onRowsMoved: Qt.callLater(watch.update)
+        // Sorting and some filter changes, such as a switch to another
+        // desktop, come only as a new layout.
+        onLayoutChanged: Qt.callLater(watch.update)
         onModelReset: Qt.callLater(watch.update)
     }
 }
