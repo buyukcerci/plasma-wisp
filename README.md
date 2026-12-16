@@ -359,8 +359,13 @@ by default:
 - **KMail:** add the Gmail account in KMail. KDE's new mail notifier then
   sends a notification with the sender, subject and folder. Clicking the
   wisp opens KMail, and starts it if it isn't running. To have the click
-  open that mail itself, turn on **Show Action Buttons** in KMail under
-  Settings → Configure KMail → Accounts → Receiving → Other Actions…
+  open that mail itself, turn on both **Show Action Buttons** and **Keep
+  Persistent Notification** in KMail under Settings → Configure KMail →
+  Accounts → Receiving → Other Actions… KMail's "Show mail" button only
+  works while its notification is open: without Keep Persistent
+  Notification it closes after a few seconds, and a later click only
+  brings KMail forward. When several mails arrive at once, KMail sends one
+  notification for all of them, and the click opens KMail.
 - **Gmail in the browser:** allow notifications for mail.google.com in the
   browser, and turn on desktop notifications in Gmail's settings. The tab
   must be open. Clicking the wisp opens the mail in that tab.
