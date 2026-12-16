@@ -91,13 +91,15 @@ class Store(QObject):
         self.rows = []
         self.next_id = 1
         self.inhibited = False
+        # (notification id, action) for each action the wisp invoked.
+        self.invoked = []
 
     def notify(self, summary, app="Test", urgency=NORMAL, age_ms=0, body="", icon="", app_icon="",
-               desktop_entry="", notify_rc="", category=""):
+               desktop_entry="", notify_rc="", category="", default_action=False, actions=()):
         row = self._row(NOTIFICATION, summary=summary, applicationName=app, urgency=urgency,
                         created=QDateTime.currentDateTime().addMSecs(-age_ms), body=body, iconName=icon,
                         applicationIconName=app_icon, desktopEntry=desktop_entry, notifyRcName=notify_rc,
-                        category=category)
+                        category=category, hasDefaultAction=default_action, actionNames=list(actions))
         self.rows.append(row)
         self.rowsChanged.emit()
         return row
@@ -130,6 +132,7 @@ class Store(QObject):
             "addedDuringInhibition": self.inhibited, "jobState": STOPPED, "percentage": 0,
             "jobError": 0, "suspendable": False, "killable": False, "jobDetails": None,
             "body": "", "iconName": "", "applicationIconName": "", "notifyRcName": "", "category": "",
+            "hasDefaultAction": False, "actionNames": [],
         }
         row.update(values)
         # Plasma marks all but critical notifications that come in under Do
@@ -177,6 +180,8 @@ class Notifications(QAbstractListModel):
         ApplicationIconNameRole = Qt.UserRole + 15
         NotifyRcNameRole = Qt.UserRole + 16
         CategoryRole = Qt.UserRole + 17
+        HasDefaultActionRole = Qt.UserRole + 18
+        ActionNamesRole = Qt.UserRole + 19
 
     class JobState(IntEnum):
         JobStateStopped = STOPPED
@@ -187,6 +192,11 @@ class Notifications(QAbstractListModel):
         LowUrgency = LOW
         NormalUrgency = NORMAL
         CriticalUrgency = CRITICAL
+
+    class InvokeBehavior(IntEnum):
+        # "None" is a keyword in Python; QML reads it by value.
+        NoBehavior = 0
+        Close = 1
 
     class GroupMode(IntEnum):
         GroupDisabled = 0
@@ -199,6 +209,7 @@ class Notifications(QAbstractListModel):
     QEnum(JobState)
     QEnum(Urgency)
     QEnum(GroupMode)
+    QEnum(InvokeBehavior)
 
     settingsChanged = Signal()
 
@@ -210,7 +221,8 @@ class Notifications(QAbstractListModel):
         Roles.SuspendableRole: "suspendable", Roles.KillableRole: "killable",
         Roles.JobDetailsRole: "jobDetails", Roles.BodyRole: "body", Roles.IconNameRole: "iconName",
         Roles.ApplicationIconNameRole: "applicationIconName", Roles.NotifyRcNameRole: "notifyRcName",
-        Roles.CategoryRole: "category",
+        Roles.CategoryRole: "category", Roles.HasDefaultActionRole: "hasDefaultAction",
+        Roles.ActionNamesRole: "actionNames",
     }
 
     def __init__(self, parent=None):
@@ -262,6 +274,16 @@ class Notifications(QAbstractListModel):
                 self.endInsertRows()
         if self.shown:
             self.dataChanged.emit(self.index(0, 0), self.index(len(self.shown) - 1, 0))
+
+    @Slot(QModelIndex, int)
+    def invokeDefaultAction(self, index, behavior=0):
+        row = self.shown[index.row()]
+        store.invoked.append((row["notificationId"], "default"))
+
+    @Slot(QModelIndex, str, int)
+    def invokeAction(self, index, action, behavior=0):
+        row = self.shown[index.row()]
+        store.invoked.append((row["notificationId"], action))
 
     def rowCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else len(self.shown)

@@ -3,3 +3,4 @@ InputRegion 1.0 InputRegion.qml
 singleton ProcessInfo 1.0 ProcessInfo.qml
 LauncherEntries 1.0 LauncherEntries.qml
 singleton LauncherTest 1.0 LauncherTest.qml
+singleton AppLauncher 1.0 AppLauncher.qml

@@ -7,6 +7,8 @@ import QtQuick
 
 import org.kde.kirigami as Kirigami
 
+import io.github.buyukcerci.plasmawisp.private as Private
+
 import "events.js" as Events
 
 /*
@@ -269,11 +271,18 @@ QtObject {
 
     // The app to raise for a notification: KDE's mail notifier stands for
     // KMail.
+    // A mail or calendar notification also does what clicking its popup
+    // does (opens the mail, the event or the browser tab), raised over the
+    // app's window. KDE's mail notifier stands for KMail, which starts if it
+    // is not running.
     function raiseNotifier(notice: var): void {
-        if (notice.kind === "mail" && /newmailnotifier/i.test(notice.notifyRcName + " " + notice.desktopEntry)) {
-            controller.playerWindows.raiseApp("org.kde.kmail2", "KMail");
-        } else {
-            controller.playerWindows.raiseApp(notice.desktopEntry, notice.appName);
+        const mailNotifier = notice.kind === "mail"
+            && /newmailnotifier/i.test(notice.notifyRcName + " " + notice.desktopEntry);
+        const raised = mailNotifier ? controller.playerWindows.raiseApp("org.kde.kmail2", "KMail")
+            : controller.playerWindows.raiseApp(notice.desktopEntry, notice.appName);
+        const opened = notice.kind !== "" && controller.notificationPulse.activate(notice);
+        if (mailNotifier && !raised && !opened) {
+            Private.AppLauncher.start("org.kde.kmail2");
         }
     }
 

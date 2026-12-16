@@ -1208,6 +1208,42 @@ def main():
     check("Mehmet Kaya" in shown_texts and not any("mail.google.com" in t for t in shown_texts),
           f"Gmail tab: sender and subject, no site line ({shown_texts})")
     wait(5200)
+
+    # A click does what clicking the popup does: the Gmail tab's default
+    # action, KDE's mail notifier's "Show mail" button; with neither, KMail
+    # starts when it has no window.
+    app_launcher = engine.singletonInstance("io.github.buyukcerci.plasmawisp.private", "AppLauncher")
+
+    def started():
+        value = app_launcher.property("started")
+        return list(value.toVariant() if hasattr(value, "toVariant") else value)
+    notifications.invoked.clear()
+    row = notifications.notify("Mehmet Kaya", app="Brave", desktop_entry="brave-browser",
+                               body="mail.google.com\nYeni toplant\u0131", default_action=True)
+    wait(800)
+    click(cx - 120, 10 + 26)
+    wait(300)
+    check(notifications.invoked == [(row["notificationId"], "default")] and not notice_shown(),
+          f"Gmail tab: a click opens the mail's tab ({notifications.invoked})")
+    move(cx, 250)
+    wait(800)
+    row = notifications.notify("", app="New Mail Notifier", notify_rc="akonadi_newmailnotifier_agent",
+                               body="From: Zeynep<br/>Subject: Rapor<br/>In: Inbox", actions=["1", "2", "3"])
+    wait(800)
+    click(cx - 120, 10 + 26)
+    wait(300)
+    check(notifications.invoked[-1] == (row["notificationId"], "1") and not started(),
+          f"KMail: a click shows the mail ({notifications.invoked})")
+    move(cx, 250)
+    wait(800)
+    notifications.notify("", app="New Mail Notifier", notify_rc="akonadi_newmailnotifier_agent",
+                         body="From: Zeynep<br/>Subject: Rapor 2<br/>In: Inbox")
+    wait(800)
+    click(cx - 120, 10 + 26)
+    wait(300)
+    check(started() == ["org.kde.kmail2"], "no buttons, no KMail window: KMail starts")
+    move(cx, 250)
+    wait(800)
     controller.setProperty("mailNotices", False)
     notifications.notify("", app="New Mail Notifier", notify_rc="akonadi_newmailnotifier_agent",
                          body="From: Ali<br/>Subject: Merhaba<br/>In: Inbox")

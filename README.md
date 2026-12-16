@@ -95,7 +95,8 @@ windows below.
   click on the chip joins. See [Calendar and mail](#calendar-and-mail).
 - **New mail:** a mail notification shows its sender and subject with an
   envelope, and how many mails came since you last clicked one ("3 new").
-  Clicking opens KMail for KDE's mail notifier, else the app or browser.
+  Clicking does what clicking the notification's popup does, which opens
+  the mail, and brings KMail or the browser forward.
 
 - **Over windows:** when a window reaches under the wisp, such as a
   maximized browser or terminal with its tabs along the top, the wisp steps
@@ -351,10 +352,13 @@ Either of these works; **Show new mail with its sender and subject** is on
 by default:
 
 - **KMail:** add the Gmail account in KMail. KDE's new mail notifier then
-  sends a notification with the sender, subject and folder.
+  sends a notification with the sender, subject and folder. Clicking the
+  wisp opens KMail, and starts it if it isn't running. To have the click
+  open that mail itself, turn on **Show Action Buttons** in KMail under
+  Settings → Configure KMail → Accounts → Receiving → Other Actions…
 - **Gmail in the browser:** allow notifications for mail.google.com in the
   browser, and turn on desktop notifications in Gmail's settings. The tab
-  must be open.
+  must be open. Clicking the wisp opens the mail in that tab.
 
 The count is the number of new mails since you last clicked one (it resets
 after 30 minutes), not the unread count of the inbox, which would need the
