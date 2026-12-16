@@ -4,3 +4,4 @@ singleton ProcessInfo 1.0 ProcessInfo.qml
 LauncherEntries 1.0 LauncherEntries.qml
 singleton LauncherTest 1.0 LauncherTest.qml
 singleton AppLauncher 1.0 AppLauncher.qml
+singleton LocalFiles 1.0 LocalFiles.qml

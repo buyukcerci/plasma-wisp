@@ -15,6 +15,8 @@ target_sources(plasmawispprivate PRIVATE
     inputregion.h
     launcherentries.cpp
     launcherentries.h
+    localfiles.cpp
+    localfiles.h
     mailnotifiersettings.cpp
     mailnotifiersettings.h
     processinfo.cpp
