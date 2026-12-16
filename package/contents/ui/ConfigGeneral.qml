@@ -12,6 +12,8 @@ import org.kde.kirigami as Kirigami
 import org.kde.kquickcontrols as KQuickControls
 import org.kde.plasma.workspace.calendar as PlasmaCalendar
 
+import io.github.buyukcerci.plasmawisp.private as Private
+
 /*
  * The settings page (right-click the widget in edit mode > Configure, or
  * right-click the wisp). Each cfg_ property is a setting from
@@ -55,6 +57,12 @@ KCM.SimpleKCM {
         }
         return false;
     }
+
+    // KMail's new-mail notifier settings that a click needs to open the
+    // mail itself; read when the page opens and with Check Again.
+    property var mailNotifier: Private.MailNotifierSettings.read()
+    readonly property bool kmailClickLimited: mailNoticesBox.checked && mailNotifier.kmail
+        && !(mailNotifier.showButtons && mailNotifier.keepNotification)
 
     PlasmaCalendar.EventPluginsManager {
         id: calendarPlugins
@@ -336,6 +344,21 @@ KCM.SimpleKCM {
             font: Kirigami.Theme.smallFont
             color: Kirigami.Theme.disabledTextColor
             text: qsTr("Works with the new-mail notifications of KMail, Thunderbird and other mail apps, and of Gmail open in a browser tab with its notifications on.")
+        }
+
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            visible: page.kmailClickLimited
+            type: Kirigami.MessageType.Warning
+            text: qsTr("For a click on a KMail notice to open that mail, turn on both \"Show Action Buttons\" and \"Keep Persistent Notification\" in KMail: Settings → Configure KMail → Accounts → Receiving → Other Actions…. Until then a click only brings KMail forward.")
+            actions: [
+                Kirigami.Action {
+                    text: qsTr("Check Again")
+                    icon.name: "view-refresh"
+                    onTriggered: page.mailNotifier = Private.MailNotifierSettings.read()
+                }
+            ]
         }
 
         QQC2.Label {

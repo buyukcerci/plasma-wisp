@@ -365,7 +365,8 @@ by default:
   works while its notification is open: without Keep Persistent
   Notification it closes after a few seconds, and a later click only
   brings KMail forward. When several mails arrive at once, KMail sends one
-  notification for all of them, and the click opens KMail.
+  notification for all of them, and the click opens KMail. The settings
+  page warns while either KMail setting is off.
 - **Gmail in the browser:** allow notifications for mail.google.com in the
   browser, and turn on desktop notifications in Gmail's settings. The tab
   must be open. Clicking the wisp opens the mail in that tab.
