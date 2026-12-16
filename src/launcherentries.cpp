@@ -140,8 +140,10 @@ void LauncherEntries::update(const QString &appUri, const QVariantMap &propertie
         QList<int> changedRoles;
         apply(entry, properties, &changedRoles);
         if (entry.service != message.service()) {
+            const QString oldService = entry.service;
             entry.service = message.service();
             m_watcher->addWatchedService(entry.service);
+            unwatchIfUnused(oldService);
         }
         if (!changedRoles.isEmpty()) {
             const QModelIndex idx = index(row, 0);
@@ -174,4 +176,17 @@ void LauncherEntries::onServiceUnregistered(const QString &service)
             Q_EMIT countChanged();
         }
     }
+}
+
+void LauncherEntries::unwatchIfUnused(const QString &service)
+{
+    if (service.isEmpty()) {
+        return;
+    }
+    for (const Entry &entry : std::as_const(m_entries)) {
+        if (entry.service == service) {
+            return;
+        }
+    }
+    m_watcher->removeWatchedService(service);
 }
