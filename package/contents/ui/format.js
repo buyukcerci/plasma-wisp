@@ -58,12 +58,27 @@ function lines(text) {
         .filter(line => line.length > 0);
 }
 
+// Matches any of words as a whole part of an app's name or desktop entry:
+// "kube" matches "org.kde.kube" but not "kubectl", "edge" matches
+// "microsoft-edge" but not "knowledge". Parts are split by anything but a
+// letter or a digit; a digit may follow ("kmail2").
+function nameParts(words) {
+    return new RegExp("(?:^|[^a-z0-9])(?:" + words.join("|") + ")(?![a-z])", "i");
+}
+
 // Apps that send new-mail notifications: KDE's mail notifier (Akonadi, for
 // KMail), KMail itself and the usual mail apps.
-const mailApps = /newmailnotifier|kmail|thunderbird|betterbird|evolution|geary|mailspring|claws-mail|sylpheed|kube/i;
+const mailApps = nameParts(["newmailnotifier", "kmail", "thunderbird", "betterbird", "evolution", "geary",
+                            "mailspring", "claws-mail", "sylpheed", "kube"]);
 // Calendar reminders: Merkuro's and KOrganizer's reminder daemons and apps.
 const calendarApps = /kalendarac|korgac|korganizer|merkuro\.calendar|gnome-calendar|org\.gnome\.calendar/i;
-const browsers = /brave|chrom|firefox|vivaldi|opera|edge|librewolf|zen|floorp|epiphany|falkon/i;
+const browsers = nameParts(["brave", "chrome", "chromium", "firefox", "vivaldi", "opera", "edge", "librewolf",
+                            "zen", "floorp", "epiphany", "falkon", "yandex", "thorium", "waterfox", "browser"]);
+
+// Whether an app (its name or desktop entry) is a web browser.
+function isBrowser(name) {
+    return browsers.test(String(name || ""));
+}
 
 // A notification ({appName, desktopEntry, notifyRcName, category, summary,
 // body, lines}) with what kind it is added (kind: "mail", "event" or "").
@@ -77,7 +92,7 @@ function classified(notice) {
     const app = [notice.desktopEntry, notice.notifyRcName, notice.appName].join(" ");
     const lines = notice.lines || [];
     const result = Object.assign({}, notice, { kind: "", sender: "", subject: "", count: 0 });
-    const fromBrowser = browsers.test(app);
+    const fromBrowser = isBrowser(app);
     const site = fromBrowser ? lines.find(line => /^(mail|calendar)\.google\.com$/i.test(line)) || "" : "";
 
     if (/^email\.arrived/.test(notice.category) || mailApps.test(app) || /^mail\./i.test(site)) {

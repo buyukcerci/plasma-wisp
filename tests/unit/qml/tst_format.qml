@@ -94,6 +94,25 @@ TestCase {
         compare(google.body, "10:00 – 10:15");
     }
 
+    function test_isBrowser(): void {
+        for (const name of ["brave-browser", "google-chrome", "org.chromium.Chromium", "com.microsoft.Edge",
+                            "microsoft-edge", "app.zen_browser.zen", "Zen Browser", "org.mozilla.firefox",
+                            "firefox-esr", "mullvad-browser", "org.gnome.Epiphany", "opera"]) {
+            verify(Format.isBrowser(name), name);
+        }
+        for (const name of ["zenity", "org.kde.knowledge", "org.kde.filebrowser", "operator", "chromatic",
+                            "", undefined]) {
+            verify(!Format.isBrowser(name), String(name));
+        }
+    }
+
+    function test_mailAppsByWholeName(): void {
+        compare(Format.classified(notice({ desktopEntry: "org.kde.kube", summary: "Ali" })).kind, "mail");
+        compare(Format.classified(notice({ desktopEntry: "org.kde.kmail2", summary: "Ali" })).kind, "mail");
+        compare(Format.classified(notice({ appName: "kubectl", summary: "Pod restarted" })).kind, "");
+        compare(Format.classified(notice({ appName: "kubernetes", summary: "Deploy done" })).kind, "");
+    }
+
     function test_otherApps(): void {
         compare(Format.classified(notice({ appName: "Discord", desktopEntry: "discord", summary: "Hi" })).kind, "");
     }
