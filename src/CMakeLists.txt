@@ -11,6 +11,8 @@ ecm_add_qml_module(plasmawispprivate
 target_sources(plasmawispprivate PRIVATE
     applauncher.cpp
     applauncher.h
+    browserplayer.cpp
+    browserplayer.h
     inputregion.cpp
     inputregion.h
     launcherentries.cpp

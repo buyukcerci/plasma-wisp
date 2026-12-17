@@ -12,6 +12,17 @@ ecm_add_test(launcherentriestest.cpp ${PROJECT_SOURCE_DIR}/src/launcherentries.c
     LINK_LIBRARIES Qt::Test Qt::DBus Qt::Qml)
 target_include_directories(launcherentriestest PRIVATE ${PROJECT_SOURCE_DIR}/src)
 
+# The browser's own MPRIS player, on a session bus of its own.
+ecm_add_test(browserplayertest.cpp ${PROJECT_SOURCE_DIR}/src/browserplayer.cpp
+    TEST_NAME browserplayertest
+    LINK_LIBRARIES Qt::Test Qt::DBus Qt::Qml)
+target_include_directories(browserplayertest PRIVATE ${PROJECT_SOURCE_DIR}/src)
+find_program(DBUS_RUN_SESSION dbus-run-session)
+if(DBUS_RUN_SESSION)
+    set_tests_properties(browserplayertest PROPERTIES DISABLED TRUE)
+    add_test(NAME browserplayertest-bus COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:browserplayertest>)
+endif()
+
 # The JavaScript helpers (format.js, events.js), in Qt's own JS engine.
 add_executable(qmltests qmltests.cpp)
 target_compile_definitions(qmltests PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")

@@ -6,7 +6,7 @@ to see and check the wisp while developing:
 - `stubs/` holds small QML stand-ins for the modules that only exist inside
   a Plasma session: Plasma's MPRIS model, its task model, Kirigami's
   `ImageColors` and `Icon`, and the plasmoid's own C++ `InputRegion`,
-  `ProcessInfo` and `LauncherEntries`.
+  `ProcessInfo`, `LauncherEntries` and `BrowserPlayer`.
 - `notifications_stub.py` stands in for Plasma's notification model
   (`org.kde.notificationmanager`): its jobs, notifications, server and
   settings.

@@ -8,6 +8,8 @@ import QtQml.Models
 
 import org.kde.plasma.private.mpris as Mpris
 
+import io.github.buyukcerci.plasmawisp.private as Private
+
 /*
  * What is playing, read over MPRIS through Plasma's own model, the one the
  * Media Player widget uses.
@@ -33,28 +35,67 @@ QtObject {
     //
     // With Plasma Browser Integration a browser shows up twice: as its own
     // player and as the integration's, whose kdePid names the browser.
-    // Plasma hides the browser's own player then, but its automatic choice
-    // can stay on it (seen with Brave, December 2026), and the browser's
-    // own player gives the browser's icon as the cover. So when the choice
-    // is a browser's own player, the integration's player for that browser
-    // is taken instead: it has the page's real cover and title. Not when the
-    // browser's own player plays and the integration's does not, though: the
-    // integration can stay on a paused tab while another tab plays (a stream
-    // whose player it does not see), and then the browser's own is right.
-    readonly property var player: {
-        const chosen = source.mpris2Model.currentPlayer ?? null;
-        const pid = chosen?.instancePid ?? 0;
-        if (pid > 0 && (chosen?.kdePid ?? 0) === 0) {
-            for (let i = 0; i < source.players.count; ++i) {
-                const other = source.players.objectAt(i)?.container ?? null;
-                if (other && other !== chosen && other.kdePid === pid
-                        && (other.playbackStatus === Mpris.PlaybackStatus.Playing
-                            || chosen.playbackStatus !== Mpris.PlaybackStatus.Playing)) {
-                    return other;
-                }
+    // Plasma hides the browser's own player then, and its automatic choice
+    // is one or the other (it can stay on the browser's own, seen with Brave
+    // in December 2026). The two can disagree:
+    // - The integration has the page's real cover; the browser's own may give
+    //   the browser's icon instead. So when both show the same track, the
+    //   integration's is used.
+    // - The integration follows whatever video last started in a tab, even a
+    //   muted preview under the mouse on YouTube's home page, and stays on it
+    //   afterwards; or it stays on a paused tab while another tab plays a
+    //   stream it does not see. The browser's own player follows what is
+    //   heard. So when they show different tracks, the one that plays wins,
+    //   and the browser's own when both or neither do.
+    readonly property var chosen: source.mpris2Model.currentPlayer ?? null
+    readonly property var integration: {
+        if (!source.chosen) {
+            return null;
+        }
+        if (source.chosen.kdePid > 0) {
+            return source.chosen;
+        }
+        const pid = source.chosen.instancePid ?? 0;
+        for (let i = 0; pid > 0 && i < source.players.count; ++i) {
+            const other = source.players.objectAt(i)?.container ?? null;
+            if (other && other !== source.chosen && other.kdePid === pid) {
+                return other;
             }
         }
-        return chosen;
+        return null;
+    }
+    readonly property var browserOwn: {
+        if (!source.integration) {
+            return null;
+        }
+        if (source.chosen !== source.integration) {
+            return source.chosen;
+        }
+        return source.browserPlayer.player;
+    }
+    readonly property var player: {
+        const integration = source.integration;
+        const own = source.browserOwn;
+        if (!integration || !own) {
+            return source.chosen;
+        }
+        const ownPlays = own.playbackStatus === Mpris.PlaybackStatus.Playing;
+        const integrationPlays = integration.playbackStatus === Mpris.PlaybackStatus.Playing;
+        if (sameTrack(own.track, integration.track)) {
+            return ownPlays && !integrationPlays ? own : integration;
+        }
+        return integrationPlays && !ownPlays ? integration : own;
+    }
+
+    // Whether two players' titles name the same track. The browser's own
+    // player may add the site's name ("Duvet - YouTube"), and spacing can
+    // differ, so one title within the other counts. An empty title of the
+    // browser's own says nothing against it.
+    function sameTrack(own: string, integration: string): bool {
+        const normal = text => (text ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+        const a = normal(own);
+        const b = normal(integration);
+        return a.length === 0 || (b.length > 0 && (a.includes(b) || b.includes(a)));
     }
 
     readonly property int playbackStatus: player?.playbackStatus ?? 0
@@ -156,6 +197,12 @@ QtObject {
     Component.onCompleted: updateActive()
 
     property Mpris.Mpris2Model mpris2Model: Mpris.Mpris2Model {}
+
+    // The browser's own player, read from D-Bus, when Plasma hides it behind
+    // the integration's.
+    property Private.BrowserPlayer browserPlayer: Private.BrowserPlayer {
+        browserPid: source.chosen && source.chosen === source.integration ? source.integration.kdePid : 0
+    }
 
     // Every player in the list, to find a browser's integration player.
     property Instantiator players: Instantiator {

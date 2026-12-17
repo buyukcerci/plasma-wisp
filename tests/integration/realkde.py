@@ -285,6 +285,17 @@ def main():
     check(wait_for(lambda: cover_shown(TEAL)[0]), f"browser integration: its art is drawn ({cover_shown(TEAL)[1]}, "
           f"player {value('playerName')!r}, url {value('artUrl')!r})", "art-browser")
     shot("04-art-browser")
+    # A muted preview under the mouse on YouTube's home page: the integration
+    # follows it and stays on it afterwards, while the browser's own player
+    # stays on the music that is heard.
+    players.track("plasma-browser-integration", "Preview", server.url("orange.png"))
+    wait(1500)
+    check(wait_for(lambda: value("title") == "Live"), f"hover preview: the music stays ({value('title')!r})")
+    players.track("plasma-browser-integration", "Preview", server.url("orange.png"), "Paused")
+    wait(1500)
+    check(wait_for(lambda: value("title") == "Live"), f"preview over: still the music ({value('title')!r})")
+    players.track("plasma-browser-integration", "Live", server.url("teal.png"))
+    check(wait_for(lambda: cover_shown(TEAL)[0]), f"the music's tab again: the integration's art ({cover_shown(TEAL)[1]})")
     players.stop_all()
     check(wait_for(lambda: not value("mediaActive"), 6000), "players gone: no capsule")
 

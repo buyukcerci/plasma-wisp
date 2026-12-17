@@ -608,6 +608,37 @@ def main():
     ok, why = cover_shown(GREY)
     check(ok and wisp.property("mediaTitle") == "Duvet - YouTube", f"integration gone: the browser's own again ({why})")
     mpris_test.setProperty("players", [])
+    # Plasma shows only the integration's player, and the browser's own is
+    # read from D-Bus (BrowserPlayer). A muted preview under the mouse on
+    # YouTube's home page takes the integration over, and it stays there.
+    browser_player_test = engine.singletonInstance("io.github.buyukcerci.plasmawisp.private", "BrowserPlayerTest")
+    browser_player_test.setProperty("player", brave_own)
+    integration.set(track="Duvet", artUrl=server.url("orange.png"), playbackStatus=PLAYING)
+    mpris_test.setProperty("players", [integration])
+    mpris_test.setProperty("player", integration)
+    wait(1000)
+    ok, why = cover_shown(ORANGE)
+    check(ok and wisp.property("mediaTitle") == "Duvet", f"integration shown, same track: its cover ({why})")
+    integration.set(track="Some other video", artUrl=server.url("teal.png"))
+    wait(1000)
+    check(wisp.property("mediaTitle") == "Duvet - YouTube",
+          f"hover preview: the music that plays stays ({wisp.property('mediaTitle')})")
+    integration.set(playbackStatus=PAUSED)
+    wait(1000)
+    check(wisp.property("mediaTitle") == "Duvet - YouTube",
+          f"preview over: still the music ({wisp.property('mediaTitle')})")
+    brave_own.set(playbackStatus=PAUSED)
+    wait(1000)
+    check(wisp.property("mediaTitle") == "Duvet - YouTube",
+          f"both paused, different tracks: the browser's own ({wisp.property('mediaTitle')})")
+    integration.set(track="Duvet", artUrl=server.url("orange.png"), playbackStatus=PLAYING)
+    brave_own.set(playbackStatus=PLAYING)
+    wait(1000)
+    ok, why = cover_shown(ORANGE)
+    check(ok and wisp.property("mediaTitle") == "Duvet", f"the music's tab again: the integration's cover ({why})")
+    browser_player_test.setProperty("player", None)
+    mpris_test.setProperty("players", [])
+    mpris_test.setProperty("player", browser_player)
     check(any(r.endswith("teal.png") for r in server.requests), "the web covers came from the server")
     mpris_test.setProperty("player", None)
     player.set(track="Midnight Drive", artist="Lumen Coast", artUrl=local_cover, playbackStatus=STOPPED)
