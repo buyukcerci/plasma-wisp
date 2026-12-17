@@ -24,7 +24,8 @@ public:
     using QObject::QObject;
 
     //! Starts the app of desktop entry desktopEntry (such as
-    //! "org.kde.kmail2"), as its Exec line says, without arguments. Returns
-    //! false if there is no such app or it could not be started.
+    //! "org.kde.kmail2"), without arguments, the way Plasma's launchers do.
+    //! Returns false if there is no such app. The start itself runs in the
+    //! background.
     Q_INVOKABLE bool start(const QString &desktopEntry) const;
 };

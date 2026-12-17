@@ -138,7 +138,7 @@ that widget removed, the wisp shows neither.
 
 - Plasma 6 on Wayland
 - CMake 3.22 or newer, a C++ compiler
-- Extra CMake Modules (ECM) and libplasma 6 development files
+- Extra CMake Modules (ECM), libplasma 6, KIO and KService development files
 - Qt 6.6 or newer: Qt Declarative (Quick, QML) development files
 - At runtime: layer-shell-qt (QML module `org.kde.layershell`), Kirigami,
   KCMUtils and KDeclarative (for the settings page), and Plasma's own MPRIS,
@@ -149,10 +149,10 @@ Package names differ between distributions. For example:
 
 ```sh
 # Arch Linux
-sudo pacman -S --needed base-devel cmake extra-cmake-modules qt6-declarative libplasma layer-shell-qt kirigami kcmutils kdeclarative
+sudo pacman -S --needed base-devel cmake extra-cmake-modules qt6-declarative libplasma kio kservice layer-shell-qt kirigami kcmutils kdeclarative
 
 # Fedora
-sudo dnf install cmake gcc-c++ extra-cmake-modules qt6-qtdeclarative-devel libplasma-devel layer-shell-qt kf6-kirigami kf6-kcmutils kf6-kdeclarative
+sudo dnf install cmake gcc-c++ extra-cmake-modules qt6-qtdeclarative-devel libplasma-devel kf6-kio-devel kf6-kservice-devel layer-shell-qt kf6-kirigami kf6-kcmutils kf6-kdeclarative
 ```
 
 CMake lists anything missing in its summary at the end of the configure step.

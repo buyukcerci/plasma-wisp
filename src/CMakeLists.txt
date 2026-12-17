@@ -25,6 +25,8 @@ target_link_libraries(plasmawispprivate PRIVATE
     Qt::DBus
     Qt::Gui
     Qt::Qml
+    KF6::KIOGui
+    KF6::Service
 )
 
 ecm_finalize_qml_module(plasmawispprivate DESTINATION ${KDE_INSTALL_QMLDIR})
