@@ -5,7 +5,7 @@
 #   1. the repository must be public,
 #   2. regenerate .SRCINFO (`makepkg --printsrcinfo > .SRCINFO`).
 #
-# Maintainer: Osman Büyükçerçi <osmanbuyukcerci17 at gmail dot com>
+# Maintainer: Osman Büyükçerçi <121210041+buyukcerci at users dot noreply dot github dot com>
 
 pkgname=plasma-wisp-git
 _pkgname=plasma-wisp
