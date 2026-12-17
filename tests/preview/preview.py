@@ -689,6 +689,12 @@ def main():
     click(cx - 120, 40)
     wait(200)
     check(urls.opened == ["file:///home/osman/Backup"], f"click opens where it copies to {urls.opened}")
+    copy.set(destUrl=QUrl("sftp://server/home/osman"))
+    urls.opened.clear()
+    click(cx - 120, 40)
+    wait(200)
+    check(urls.opened == [], f"a remote destination is not opened {urls.opened}")
+    copy.set(destUrl=QUrl("file:///home/osman/Backup"))
 
     # A download in Brave as well: two things, a list on hover.
     tasks_test.setProperty("windows", [

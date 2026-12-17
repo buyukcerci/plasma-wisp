@@ -9,6 +9,8 @@ import QtQuick
 
 import org.kde.notificationmanager as NotificationManager
 
+import io.github.buyukcerci.plasmawisp.private as Private
+
 import "format.js" as Format
 
 /*
@@ -26,8 +28,8 @@ QtObject {
     // Off: no jobs are read.
     property bool enabled: true
 
-    // Opens a URL, or raises an app's window (desktop entry, app name).
-    // Set by WispController.
+    // Opens a folder's URL, or raises an app's window (desktop entry, app
+    // name). Set by WispController.
     property var openUrl: url => Qt.openUrlExternally(url)
     property var raiseApp: (desktopEntry, appName) => false
 
@@ -86,16 +88,18 @@ QtObject {
             readonly property real processedBytes: jobDetails?.processedBytes ?? 0
             readonly property real totalBytes: jobDetails?.totalBytes ?? 0
             readonly property real speed: jobDetails?.speed ?? 0
-            readonly property bool oneFile: (jobDetails?.totalFiles ?? 0) === 1
 
-            // Where the copy goes: while running, the destination folder; at
-            // the end, the copied file (just one) or the folder.
-            readonly property string target: {
+            // The folder a click opens: where the copy goes. Only local
+            // folders: a remote destination (sftp:, smb:, http:) would open
+            // in whatever app takes that scheme, and a file, maybe still
+            // half written, would open in its app. A file shows its folder.
+            function targetFolder(): string {
                 const done = String(jobDetails?.effectiveDestUrl ?? "");
-                if (done.length > 0) {
-                    return oneFile ? source.folderOf(done) : done;
+                const url = done.length > 0 ? done : String(jobDetails?.destUrl ?? "");
+                if (!url.startsWith("file:")) {
+                    return "";
                 }
-                return String(jobDetails?.destUrl ?? "");
+                return Private.LocalFiles.isFolder(url) ? url : source.folderOf(url);
             }
 
             key: "job:" + notificationId
@@ -133,8 +137,9 @@ QtObject {
             onShownChanged: Qt.callLater(source.update)
 
             onActivateRequested: {
-                if (target.length > 0) {
-                    source.openUrl(target);
+                const folder = targetFolder();
+                if (folder.length > 0) {
+                    source.openUrl(folder);
                 } else {
                     source.raiseApp(desktopEntry, applicationName);
                 }
