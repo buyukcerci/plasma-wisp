@@ -71,6 +71,28 @@ TestCase {
         compare(result.subject, "3 new emails in Inbox · 2 new emails in Work");
     }
 
+    function test_mailCount(): void {
+        compare(Format.mailCount("3 new emails in Inbox"), 3);
+        compare(Format.mailCount("12 new emails in 2026 Projects from \"Work\""), 12);
+        compare(Format.mailCount("One new email in Inbox"), 1);
+        // Other languages: the count may come last.
+        compare(Format.mailCount("Gelen Kutusu klasöründe 4 yeni e-posta"), 4);
+        compare(Format.mailCount("\"Hesap 2\" hesabında 2026 klasöründe 5 yeni e-posta"), 5);
+        // A number that is not a count.
+        compare(Format.mailCount("Re: 2026 bütçe"), 1);
+        compare(Format.mailCount("Proje 7 klasöründe 3 yeni e-posta"), 1);
+    }
+
+    function test_mailSummaryWithYear(): void {
+        const result = Format.classified(notice({
+            appName: "Thunderbird",
+            desktopEntry: "thunderbird",
+            lines: ["2026 bütçe taslağı geldi"],
+        }));
+        compare(result.kind, "mail");
+        compare(result.count, 1);
+    }
+
     function test_gmailInBrowser(): void {
         const result = Format.classified(notice({
             appName: "Brave",

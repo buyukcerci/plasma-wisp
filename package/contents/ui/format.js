@@ -65,6 +65,21 @@ const mailApps = /newmailnotifier|kmail|thunderbird|betterbird|evolution|geary|m
 const calendarApps = /kalendarac|korgac|korganizer|merkuro\.calendar|gnome-calendar|org\.gnome\.calendar/i;
 const browsers = /brave|chrom|firefox|vivaldi|opera|edge|librewolf|zen|floorp|epiphany|falkon/i;
 
+// How many mails a line of the mail notifier's summary tells of: "3 new
+// emails in Inbox" is 3. In other languages the count can come anywhere in
+// the line, so a line with one small plain number (not in quotes, as an
+// account's name is) counts that. Anything else ("Re: 2026 budget", a
+// folder with a number of its own) counts as one mail.
+function mailCount(line) {
+    const english = String(line).match(/(\d+)\s+new\b/i);
+    if (english) {
+        return parseInt(english[1], 10) || 1;
+    }
+    const numbers = String(line).replace(/"[^"]*"|“[^”]*”|„[^“”]*[“”]|«[^»]*»/g, " ")
+        .split(/\s+/).filter(word => /^\d{1,3}$/.test(word));
+    return numbers.length === 1 ? (parseInt(numbers[0], 10) || 1) : 1;
+}
+
 // A notification ({appName, desktopEntry, notifyRcName, category, summary,
 // body, lines}) with what kind it is added (kind: "mail", "event" or "").
 // New mail also gets sender, subject and count (how many mails it tells of).
@@ -92,7 +107,7 @@ function classified(notice) {
             result.count = 1;
         } else if (!notice.summary && rest.length > 0) {
             // A summary of several folders: add up their counts.
-            result.count = rest.reduce((sum, line) => sum + (parseInt((line.match(/\d+/) || ["1"])[0], 10) || 1), 0);
+            result.count = rest.reduce((sum, line) => sum + mailCount(line), 0);
             result.subject = rest.join(" · ");
         } else {
             result.sender = notice.summary;
