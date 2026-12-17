@@ -9,6 +9,8 @@ import QtQuick
 
 import io.github.buyukcerci.plasmawisp.private as Private
 
+import "format.js" as Format
+
 /*
  * Progress that apps report over the Unity Launcher API, the progress Plasma's
  * task manager draws on an app's button. Browsers report their downloads
@@ -26,10 +28,6 @@ QtObject {
 
     // The apps with progress to show (ActivityItems), newest first.
     property var items: []
-
-    // Browsers: their progress is their downloads.
-    readonly property var browsers: ["brave", "chrom", "vivaldi", "opera", "edge", "yandex", "thorium",
-        "firefox", "librewolf", "zen", "floorp", "waterfox", "epiphany", "falkon", "browser"]
 
     function update(): void {
         const shown = [];
@@ -65,7 +63,8 @@ QtObject {
             required property int progress
             required property bool progressVisible
 
-            readonly property bool browser: source.browsers.some(word => app.desktopEntry.toLowerCase().includes(word))
+            // Browsers: their progress is their downloads.
+            readonly property bool browser: Format.isBrowser(app.desktopEntry)
             // The highest progress seen while visible: apps may reset it as
             // they hide it.
             property int lastProgress: progress
