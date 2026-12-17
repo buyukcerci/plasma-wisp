@@ -283,15 +283,45 @@ KCM.SimpleKCM {
         QQC2.ComboBox {
             id: pauseBox
 
-            // Seconds; 0 keeps paused media up.
-            readonly property var delays: [0, 30, 60, 120, 300, 600]
+            // Seconds; 0 keeps paused media up. A delay set in the config
+            // file that is not one of these is offered too, so the box
+            // doesn't show another choice in its place.
+            readonly property var presets: [0, 30, 60, 120, 300, 600]
+            property int otherDelay: 0
+            readonly property var delays: otherDelay > 0
+                ? presets.concat([otherDelay]).sort((a, b) => a - b) : presets
+
+            function noteDelay(): void {
+                const value = page.cfg_pauseHideDelay;
+                if (value > 0 && presets.indexOf(value) < 0) {
+                    otherDelay = value;
+                }
+            }
+
+            function label(seconds: int): string {
+                if (seconds === 0) {
+                    return qsTr("Stays until it stops");
+                }
+                if (seconds % 60 !== 0) {
+                    return qsTr("Goes after %1 seconds").arg(seconds);
+                }
+                return seconds === 60 ? qsTr("Goes after 1 minute") : qsTr("Goes after %1 minutes").arg(seconds / 60);
+            }
 
             Kirigami.FormData.label: qsTr("Paused media:")
             enabled: showMediaBox.checked
-            model: [qsTr("Stays until it stops"), qsTr("Goes after 30 seconds"), qsTr("Goes after 1 minute"),
-                    qsTr("Goes after 2 minutes"), qsTr("Goes after 5 minutes"), qsTr("Goes after 10 minutes")]
+            model: delays.map(seconds => label(seconds))
             currentIndex: Math.max(0, delays.indexOf(page.cfg_pauseHideDelay))
             onActivated: index => page.cfg_pauseHideDelay = delays[index]
+
+            Component.onCompleted: noteDelay()
+
+            Connections {
+                target: page
+                function onCfg_pauseHideDelayChanged(): void {
+                    pauseBox.noteDelay();
+                }
+            }
         }
 
         Kirigami.Separator {
