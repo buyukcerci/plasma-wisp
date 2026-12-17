@@ -74,6 +74,8 @@ private:
     };
 
     void apply(Entry &entry, const QVariantMap &properties, QList<int> *changedRoles) const;
+    //! Stops watching service when no row comes from it any more.
+    void unwatchIfUnused(const QString &service);
 
     QList<Entry> m_entries;
     QDBusServiceWatcher *m_watcher;
