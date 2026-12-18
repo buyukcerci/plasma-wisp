@@ -140,6 +140,13 @@ class Player(dbus.service.Object):
     def Seeked(self, position):
         pass
 
+    @dbus.service.method(CONTROL, in_signature="d")
+    def SetVolume(self, volume):
+        """The volume, as Plasma's browser integration reports a muted video:
+        0."""
+        self.props[PLAYER]["Volume"] = dbus.Double(volume)
+        self.PropertiesChanged(PLAYER, {"Volume": dbus.Double(volume)}, [])
+
     @dbus.service.method(CONTROL, in_signature="ssss")
     def SetTrack(self, title, artist, art_url, status):
         """A new track (or new art for the same one, when the title is the

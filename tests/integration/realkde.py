@@ -132,6 +132,13 @@ class Players:
         if reply.errorMessage():
             print(f"player {suffix}: {reply.errorMessage()}")
 
+    def volume(self, suffix, volume):
+        control = QDBusInterface(f"org.mpris.MediaPlayer2.{suffix}", "/org/mpris/MediaPlayer2",
+                                 "org.wisptest.Control", QDBusConnection.sessionBus())
+        reply = control.call("SetVolume", float(volume))
+        if reply.errorMessage():
+            print(f"player {suffix}: {reply.errorMessage()}")
+
     def stop(self, suffix):
         process = self.processes.pop(suffix)
         process.terminate()
@@ -296,6 +303,25 @@ def main():
     check(wait_for(lambda: value("title") == "Live"), f"preview over: still the music ({value('title')!r})")
     players.track("plasma-browser-integration", "Live", server.url("teal.png"))
     check(wait_for(lambda: cover_shown(TEAL)[0]), f"the music's tab again: the integration's art ({cover_shown(TEAL)[1]})")
+    # A muted preview (the integration reports volume 0) that the page also
+    # names to the browser's own player, while the music goes on: the
+    # capsule keeps the music, with its cover.
+    players.volume("plasma-browser-integration", 0.0)
+    players.track("plasma-browser-integration", "Preview", server.url("orange.png"))
+    players.track("chromium.instance4242", "Preview - YouTube", QUrl.fromLocalFile(str(covers / "grey.png")).toString())
+    wait(1500)
+    check(wait_for(lambda: value("title") == "Live" and cover_shown(TEAL)[0]),
+          f"muted preview named by both players: the music and its cover stay ({value('title')!r}, "
+          f"{cover_shown(TEAL)[1]})")
+    accent_check(TEAL, "muted preview: the accent stays the music's", "accent-preview")
+    players.track("plasma-browser-integration", "Preview", server.url("orange.png"), "Paused")
+    wait(1500)
+    check(wait_for(lambda: value("title") == "Live"), f"muted preview over: still the music ({value('title')!r})")
+    players.volume("plasma-browser-integration", 1.0)
+    players.track("chromium.instance4242", "Live", QUrl.fromLocalFile(str(covers / "grey.png")).toString())
+    players.track("plasma-browser-integration", "Live", server.url("teal.png"))
+    check(wait_for(lambda: value("title") == "Live" and cover_shown(TEAL)[0]),
+          f"the music's tab plays aloud again: the integration ({cover_shown(TEAL)[1]})")
     players.stop_all()
     check(wait_for(lambda: not value("mediaActive"), 6000), "players gone: no capsule")
 

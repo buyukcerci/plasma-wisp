@@ -33,7 +33,7 @@ from pathlib import Path
 from PySide6.QtCore import (Property, QDateTime, QEventLoop, QObject, QPoint, QPointF, QRect, QRectF, Qt, QTime,
                             QTimer, QUrl, Signal, Slot)
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QImage, QLinearGradient, QPainter
-from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQml import QQmlApplicationEngine, QQmlProperty
 from PySide6.QtQuick import QQuickWindow
 from PySide6.QtTest import QTest
 
@@ -64,7 +64,7 @@ class FakePlayer(QObject):
             "desktopEntry": "org.kde.elisa", "instancePid": 4242, "kdePid": 0,
             "playbackStatus": STOPPED, "length": 228000000.0, "position": 72000000.0,
             "rate": 1.0, "canControl": True, "canPlay": True, "canPause": True,
-            "canGoNext": True, "canGoPrevious": True, "canRaise": True,
+            "canGoNext": True, "canGoPrevious": True, "canRaise": True, "volume": 1.0,
         }
         self.log = []
 
@@ -94,6 +94,7 @@ class FakePlayer(QObject):
     canGoNext = _prop("canGoNext", bool)
     canGoPrevious = _prop("canGoPrevious", bool)
     canRaise = _prop("canRaise", bool)
+    volume = _prop("volume", float)
 
     @Slot()
     def Play(self):
@@ -268,6 +269,9 @@ def main():
         print("\n".join(warnings))
         sys.exit("Preview.qml failed to load")
     player = FakePlayer()
+    # The controller's MediaSource, to see which player its buttons work.
+    def media_player():
+        return QQmlProperty.read(engine.rootObjects()[0], "media.player")
     mpris_test = engine.singletonInstance("org.kde.plasma.private.mpris", "MprisTest")
 
     # The stand-in singletons.
@@ -592,12 +596,23 @@ def main():
     ok, why = cover_shown(ORANGE)
     check(ok and accent_is(ORANGE) and wisp.property("mediaTitle") == "Duvet",
           f"integration player for that browser: its cover and title ({why}, {wisp.property('mediaTitle')})")
-    # The integration stays on a paused tab while another tab plays.
+    # The integration stays on a paused tab while the browser's own player
+    # plays the same track: the browser's own, with the track's title and
+    # cover as the integration last gave them, not the browser's icon.
     integration.set(playbackStatus=PAUSED)
     wait(1000)
+    ok, why = cover_shown(ORANGE)
+    check(ok and wisp.property("mediaTitle") == "Duvet" and media_player() is brave_own,
+          f"integration paused, the browser's own plays: the browser's own, the page's cover "
+          f"({why}, {wisp.property('mediaTitle')})")
+    # Another track in the browser's own player, which the integration has
+    # not seen: its own title and cover.
+    brave_own.set(track="Kick stream - Kick")
+    wait(1000)
     ok, why = cover_shown(GREY)
-    check(ok and wisp.property("mediaTitle") == "Duvet - YouTube",
-          f"integration paused, the browser's own plays: the browser's own ({why}, {wisp.property('mediaTitle')})")
+    check(ok and wisp.property("mediaTitle") == "Kick stream - Kick",
+          f"another tab plays: the browser's own title and cover ({why}, {wisp.property('mediaTitle')})")
+    brave_own.set(track="Duvet - YouTube")
     brave_own.set(playbackStatus=PAUSED)
     wait(1000)
     check(wisp.property("mediaTitle") == "Duvet", f"both paused: the integration's again ({wisp.property('mediaTitle')})")
@@ -619,23 +634,51 @@ def main():
     wait(1000)
     ok, why = cover_shown(ORANGE)
     check(ok and wisp.property("mediaTitle") == "Duvet", f"integration shown, same track: its cover ({why})")
-    integration.set(track="Some other video", artUrl=server.url("teal.png"))
+    # The preview is muted, and the integration says so with volume 0.
+    integration.set(track="Some other video", artUrl=server.url("teal.png"), volume=0.0)
     wait(1000)
-    check(wisp.property("mediaTitle") == "Duvet - YouTube",
-          f"hover preview: the music that plays stays ({wisp.property('mediaTitle')})")
+    ok, why = cover_shown(ORANGE)
+    check(ok and wisp.property("mediaTitle") == "Duvet" and accent_is(ORANGE),
+          f"hover preview: the music that plays stays, with its cover and color "
+          f"({why}, {wisp.property('mediaTitle')}, {accent()})")
     integration.set(playbackStatus=PAUSED)
     wait(1000)
-    check(wisp.property("mediaTitle") == "Duvet - YouTube",
-          f"preview over: still the music ({wisp.property('mediaTitle')})")
+    ok, why = cover_shown(ORANGE)
+    check(ok and wisp.property("mediaTitle") == "Duvet" and accent_is(ORANGE),
+          f"preview over: still the music ({why}, {wisp.property('mediaTitle')}, {accent()})")
+    # An unmuted video that plays while the music is paused does take over.
+    brave_own.set(playbackStatus=PAUSED)
+    integration.set(track="A video", volume=1.0, playbackStatus=PLAYING)
+    wait(1000)
+    check(wisp.property("mediaTitle") == "A video",
+          f"a video with sound, the music paused: the video ({wisp.property('mediaTitle')})")
+    # The page names the preview to the browser's own player too, while the
+    # music goes on: both players show the preview, but the music is heard.
+    integration.set(track="Duvet", artUrl=server.url("orange.png"), playbackStatus=PLAYING)
+    brave_own.set(playbackStatus=PLAYING)
+    wait(1000)
+    integration.set(track="Some other video", artUrl=server.url("teal.png"), volume=0.0)
+    brave_own.set(track="Some other video - YouTube")
+    wait(1000)
+    ok, why = cover_shown(ORANGE)
+    check(ok and wisp.property("mediaTitle") == "Duvet" and accent_is(ORANGE)
+          and media_player() is brave_own,
+          f"preview named by both players: the music stays, buttons on the browser's own "
+          f"({why}, {wisp.property('mediaTitle')}, {accent()})")
+    integration.set(playbackStatus=PAUSED)
+    wait(1000)
+    check(wisp.property("mediaTitle") == "Duvet", f"that preview over: still the music ({wisp.property('mediaTitle')})")
     brave_own.set(playbackStatus=PAUSED)
     wait(1000)
-    check(wisp.property("mediaTitle") == "Duvet - YouTube",
-          f"both paused, different tracks: the browser's own ({wisp.property('mediaTitle')})")
-    integration.set(track="Duvet", artUrl=server.url("orange.png"), playbackStatus=PLAYING)
+    check(wisp.property("mediaTitle") != "Duvet" and wisp.property("mediaTitle").startswith("Some other video"),
+          f"the music paused too: nothing is heard, the browser's own title ({wisp.property('mediaTitle')})")
+    brave_own.set(track="Duvet - YouTube")
+    integration.set(track="Duvet", artUrl=server.url("orange.png"), playbackStatus=PLAYING, volume=1.0)
     brave_own.set(playbackStatus=PLAYING)
     wait(1000)
     ok, why = cover_shown(ORANGE)
     check(ok and wisp.property("mediaTitle") == "Duvet", f"the music's tab again: the integration's cover ({why})")
+    check(accent_is(ORANGE), f"the music's tab again: the accent follows its cover ({accent()})")
     browser_player_test.setProperty("player", None)
     mpris_test.setProperty("players", [])
     mpris_test.setProperty("player", browser_player)

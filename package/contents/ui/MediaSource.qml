@@ -45,8 +45,13 @@ QtObject {
     //   muted preview under the mouse on YouTube's home page, and stays on it
     //   afterwards; or it stays on a paused tab while another tab plays a
     //   stream it does not see. The browser's own player follows what is
-    //   heard. So when they show different tracks, the one that plays wins,
-    //   and the browser's own when both or neither do.
+    //   heard. So when they show different tracks, the one that is heard
+    //   wins, and the browser's own when both or neither are. The
+    //   integration reports a muted video (a preview under the mouse) with
+    //   volume 0, so a muted one is not heard even while it plays.
+    // - The page may name the preview to the browser's own player too, so
+    //   both players show it while the music still plays. Then the capsule
+    //   keeps showing the last track that was heard (see held).
     readonly property var chosen: source.mpris2Model.currentPlayer ?? null
     readonly property var integration: {
         if (!source.chosen) {
@@ -79,12 +84,91 @@ QtObject {
         if (!integration || !own) {
             return source.chosen;
         }
+        if (source.held) {
+            return own;
+        }
         const ownPlays = own.playbackStatus === Mpris.PlaybackStatus.Playing;
         const integrationPlays = integration.playbackStatus === Mpris.PlaybackStatus.Playing;
         if (sameTrack(own.track, integration.track)) {
-            return ownPlays && !integrationPlays ? own : integration;
+            return ownPlays && (!integrationPlays || muted(integration)) ? own : integration;
         }
-        return integrationPlays && !ownPlays ? integration : own;
+        return integrationPlays && !muted(integration) && !ownPlays ? integration : own;
+    }
+
+    // Whether a player plays with its sound off. Plasma Browser Integration
+    // reports a muted video's volume as 0.
+    function muted(player: var): bool {
+        return (player?.volume ?? 1) <= 0;
+    }
+
+    // The last track the integration played aloud: its title, artist and
+    // the page's cover, which the browser's own player lacks (it may give
+    // the browser's icon instead).
+    property var heard: null
+    readonly property string heardKey: {
+        const integration = source.integration;
+        if (!integration || integration.playbackStatus !== Mpris.PlaybackStatus.Playing || muted(integration)
+            || !integration.track) {
+            return "";
+        }
+        return `${integration.track}\n${integration.artist}\n${integration.artUrl}`;
+    }
+    onHeardKeyChanged: {
+        if (heardKey.length > 0) {
+            heard = {
+                title: integration.track,
+                artist: integration.artist ?? "",
+                artUrl: integration.artUrl ?? "",
+                identity: integration.identity ?? "",
+            };
+        }
+    }
+
+    // The integration is on a muted video (a preview, playing or over), the
+    // browser's own player names it too (or nothing), and yet the browser's
+    // own still plays, so the music is still heard: the capsule keeps the
+    // last heard track, and its buttons work the browser's own player.
+    readonly property bool held: {
+        const integration = source.integration;
+        const own = source.browserOwn;
+        const heard = source.heard;
+        if (!integration || !own || !heard) {
+            return false;
+        }
+        return muted(integration) && own.playbackStatus === Mpris.PlaybackStatus.Playing
+            && sameTrack(own.track, integration.track)
+            && !sameTrack(integration.track, heard.title);
+    }
+    onHeldChanged: console.info(held ? `plasma-wisp: a muted preview plays, keeping "${heard.title}"` : "plasma-wisp: the preview is over")
+
+    // What the capsule shows comes from heard while held, and also while it
+    // shows the browser's own player on the track heard last, for the
+    // page's cover in place of the browser's icon.
+    readonly property bool showsHeard: {
+        if (source.held) {
+            return true;
+        }
+        const own = source.browserOwn;
+        return !!source.heard && !!own && source.player === own && own !== source.integration
+            && (own.track ?? "").length > 0 && sameTrack(own.track, source.heard.title);
+    }
+
+    // How the browser's two players stand, logged when it changes, to see
+    // in the journal why the capsule shows what it shows.
+    readonly property string browserState: {
+        const integration = source.integration;
+        const own = source.browserOwn;
+        if (!integration) {
+            return "";
+        }
+        const describe = p => p ? `"${p.track ?? ""}" status ${p.playbackStatus} volume ${p.volume ?? "?"}` : "not found";
+        const shown = source.held ? "held" : source.showsHeard ? "own, with the integration's cover" : source.player === integration ? "integration" : source.player === own ? "own" : "other";
+        return `integration ${describe(integration)}, own ${describe(own)} -> ${shown}`;
+    }
+    onBrowserStateChanged: {
+        if (browserState.length > 0) {
+            console.info(`plasma-wisp: browser players: ${browserState}`);
+        }
     }
 
     // Whether two players' titles name the same track. The browser's own
@@ -111,15 +195,16 @@ QtObject {
     // Paused for longer than pausedTimeout.
     property bool pausedLong: false
 
-    readonly property string title: player?.track || player?.identity || ""
-    readonly property string artist: player?.artist ?? ""
+    readonly property string title: showsHeard ? heard.title : (player?.track || player?.identity || "")
+    readonly property string artist: showsHeard ? heard.artist : (player?.artist ?? "")
     readonly property string playerName: player?.identity ?? ""
-    readonly property string artUrl: player?.artUrl ?? ""
+    readonly property string artUrl: showsHeard && heard.artUrl.length > 0 ? heard.artUrl : (player?.artUrl ?? "")
     // Microseconds; 0 when unknown. Browsers give a live stream the largest
     // 64-bit length, hundreds of thousands of years, so anything past a few
     // years is taken as unknown too, and the capsule shows no progress.
     readonly property real length: {
-        const length = player?.length ?? 0;
+        // The player's position is the preview's while held.
+        const length = held ? 0 : (player?.length ?? 0);
         return length > 0 && length < 1e14 ? length : 0;
     }
     readonly property real rate: player?.rate ?? 1
