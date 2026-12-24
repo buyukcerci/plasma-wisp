@@ -143,9 +143,16 @@ QtObject {
 
     // What counts as news for the tucked wisp.
     readonly property string mediaNews: mediaShown ? `${media.title}\n${media.artist}\n${media.playing}` : ""
-    onMediaNewsChanged: {
-        if (mediaNews.length > 0) {
-            showBriefly();
+    // Once a player's message has been taken in whole: a browser tells that a
+    // muted video plays a moment before that it is muted, which is no news.
+    onMediaNewsChanged: Qt.callLater(tellMediaNews)
+    property string toldMediaNews: ""
+    function tellMediaNews(): void {
+        if (mediaNews !== toldMediaNews) {
+            toldMediaNews = mediaNews;
+            if (mediaNews.length > 0) {
+                showBriefly();
+            }
         }
     }
     // The jobs, and which of them have ended: that is news too, and leaves

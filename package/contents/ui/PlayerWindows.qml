@@ -49,10 +49,11 @@ QtObject {
         filterByActivity: false
     }
 
-    // The window last seen showing the player's track, by its window ids,
-    // and whether it showed all of it.
+    // The window last seen showing the player's track, by its window ids, and
+    // the track it showed all of, if it did: with another track, that says no
+    // more than that the player may be there.
     property string rememberedWindow: ""
-    property bool rememberedFull: false
+    property string rememberedTrack: ""
 
     // How well a window shows the track, best first.
     readonly property int showsFull: 4 // its title holds the track's
@@ -131,16 +132,22 @@ QtObject {
         return parents;
     }
 
+    // The track's title, without the site's name, which a browser's own player
+    // may add.
+    function trackName(player: var): string {
+        return normalized(player.track).replace(/ [-–—|] youtube( music)?$/, "");
+    }
+
     /*
      * How well the window's title shows the player's track: showsFull when
      * it holds the track's title, or all of its words when they are several;
      * showsPart when it has at least half of them, or a third and the
-     * artist; else 0.
+     * artist; else 0. Words that don't tell titles apart only count when the
+     * track's title has no others.
      */
     function titleMatch(player: var, index: var): int {
         const title = normalized(roleData(index, Qt.DisplayRole));
-        // A browser's own player may add the site's name.
-        const track = normalized(player.track).replace(/ [-–—|] youtube( music)?$/, "");
+        const track = trackName(player);
         if (title.length === 0 || track.length < 3) {
             return 0;
         }
@@ -150,7 +157,9 @@ QtObject {
         const telling = text => words(text).filter(word => !windows.commonTitleWords.includes(word));
         const trackWords = telling(track);
         if (trackWords.length === 0) {
-            return 0;
+            const all = words(track);
+            const shown = words(title);
+            return all.length >= 2 && all.every(word => shown.includes(word)) ? showsFull : 0;
         }
         const titleWords = telling(title);
         const share = trackWords.filter(word => titleWords.includes(word)).length / trackWords.length;
@@ -167,7 +176,7 @@ QtObject {
     function bestWindow(player: var, remember: bool): var {
         const keys = ["owner", "shows", "time"];
         const remembered = !remember || windows.rememberedWindow.length === 0 ? 0
-            : windows.rememberedFull ? showedFull : showedPart;
+            : windows.rememberedTrack.length > 0 && windows.rememberedTrack === trackName(player) ? showedFull : showedPart;
         const ancestors = parentPids(player);
         let best = null;
         for (let row = 0; row < windows.tasks.rowCount(); ++row) {
@@ -204,7 +213,7 @@ QtObject {
         const best = bestWindow(windows.player, true);
         if (best && (best.shows === showsFull || best.shows === showsPart)) {
             windows.rememberedWindow = windowKey(best.index);
-            windows.rememberedFull = best.shows === showsFull;
+            windows.rememberedTrack = best.shows === showsFull ? trackName(windows.player) : "";
         }
     }
 
