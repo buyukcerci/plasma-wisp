@@ -11,6 +11,8 @@
 #include <QTest>
 #include <QWindow>
 
+using namespace Qt::StringLiterals;
+
 // What WindowKeeper uses of Plasma's class of this name: a desktop or panel,
 // which tells the number of its screen and where that is.
 namespace Plasma
@@ -19,7 +21,7 @@ class Containment : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(uint screen MEMBER m_screen)
-    Q_PROPERTY(QRectF screenGeometry MEMBER m_geometry)
+    Q_PROPERTY(QRectF screenGeometry READ screenGeometry)
 
 public:
     Containment(uint screen, const QRect &geometry, QObject *corona)
@@ -28,6 +30,17 @@ public:
         , m_geometry(geometry)
     {
     }
+
+    QRectF screenGeometry() const
+    {
+        // That screen may be gone, and then Plasma may warn of it in the log.
+        if (m_screen != 0) {
+            ++s_askedInVain;
+        }
+        return m_geometry;
+    }
+
+    static inline int s_askedInVain = 0;
 
 private:
     uint m_screen;
@@ -67,12 +80,32 @@ Q_SIGNALS:
     void screenGeometryChanged(int id);
 };
 
-// Runs with two screens (see main()); Qt's primary one is the first. They
-// lie over each other, since the offscreen platform moves a window to the
-// screen its position is on, which layer-shell surfaces don't have.
+// Runs with three screens (see main()): Qt's primary one, one to the right of
+// it, and one that lies over the first. The offscreen platform puts a window
+// back on the screen its position is on, a moment later, and a layer-shell
+// surface has no position but 0,0. So the one to the right only tells where a
+// window is made, and what happens later is looked at on the other two.
 class WindowKeeperTest : public QObject
 {
     Q_OBJECT
+
+private:
+    // Where the screen of this name in screens.json lies.
+    static QRect screenGeometry(const QString &name)
+    {
+        const QList<QScreen *> screens = QGuiApplication::screens();
+        for (const QScreen *screen : screens) {
+            if (screen->name() == name) {
+                return screen->geometry();
+            }
+        }
+        return {};
+    }
+
+    static QString screenOf(const QWindow &window)
+    {
+        return window.screen() ? window.screen()->name() : QString();
+    }
 
 private Q_SLOTS:
     void showsOnlyWhenTold()
@@ -93,33 +126,45 @@ private Q_SLOTS:
 
     void followsPlasmasPrimaryScreen()
     {
-        const QList<QScreen *> screens = QGuiApplication::screens();
-        QCOMPARE(screens.size(), 2);
+        const QRect first = screenGeometry(u"first"_s);
+        const QRect right = screenGeometry(u"right"_s);
+        const QRect over = screenGeometry(u"over"_s);
+        QCOMPARE(QGuiApplication::primaryScreen()->name(), u"first"_s);
+        QCOMPARE(right.x(), first.width());
         FakeCorona corona;
-        corona.setScreens({screens[1]->geometry(), screens[0]->geometry()});
+        corona.setScreens({right, first});
 
         QWindow window;
         WindowKeeper keeper;
         keeper.setCorona(&corona);
         keeper.setWindow(&window);
         keeper.setShown(true);
-        QCOMPARE(window.screen(), screens[1]);
+        QCOMPARE(screenOf(window), u"right"_s);
+        QCOMPARE(Plasma::Containment::s_askedInVain, 0);
+        // Its first look at the screens is over: from here on, only what the
+        // corona tells makes it look again.
+        QTest::qWait(600);
 
-        // Another one is made primary in the display settings.
-        corona.setScreens({screens[0]->geometry(), screens[1]->geometry()});
-        QTRY_COMPARE(window.screen(), screens[0]);
+        // Another one is made primary in the display settings, and another.
+        corona.setScreens({over, first});
+        QTRY_COMPARE(screenOf(window), u"over"_s);
+        QVERIFY(window.isVisible());
+        QTest::qWait(600);
+        QCOMPARE(screenOf(window), u"over"_s);
+        corona.setScreens({first, over});
+        QTRY_COMPARE(screenOf(window), u"first"_s);
         QVERIFY(window.isVisible());
 
         // Plasma's screen that Qt doesn't have (yet): Qt's primary one.
         corona.setScreens({QRect(5000, 0, 1000, 1000)});
         QTest::qWait(600);
-        QCOMPARE(window.screen(), QGuiApplication::primaryScreen());
+        QCOMPARE(screenOf(window), u"first"_s);
         QVERIFY(window.isVisible());
+        QCOMPARE(Plasma::Containment::s_askedInVain, 0);
     }
 
     void hearsOfScreensFromAnyPlasma()
     {
-        const QList<QScreen *> screens = QGuiApplication::screens();
         OlderCorona corona;
         QWindow window;
         WindowKeeper keeper;
@@ -127,11 +172,12 @@ private Q_SLOTS:
         keeper.setWindow(&window);
         keeper.setShown(true);
         // No desktop yet, as while Plasma starts.
-        QCOMPARE(window.screen(), QGuiApplication::primaryScreen());
+        QCOMPARE(screenOf(window), u"first"_s);
+        QTest::qWait(600);
 
-        new Plasma::Containment(0, screens[1]->geometry(), &corona);
+        new Plasma::Containment(0, screenGeometry(u"over"_s), &corona);
         Q_EMIT corona.screenGeometryChanged(0);
-        QTRY_COMPARE(window.screen(), screens[1]);
+        QTRY_COMPARE(screenOf(window), u"over"_s);
     }
 
     // What layer-shell-qt does when the compositor closes the surface, as
@@ -179,7 +225,7 @@ private Q_SLOTS:
 
 int main(int argc, char **argv)
 {
-    // Two screens for Qt's offscreen platform.
+    // Three screens for Qt's offscreen platform.
     qputenv("QT_QPA_PLATFORM", QByteArrayLiteral("offscreen:configfile=" WISP_SCREENS));
     QGuiApplication app(argc, argv);
     WindowKeeperTest test;

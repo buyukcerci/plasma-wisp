@@ -712,8 +712,10 @@ def main():
                            dict(other, title="Second Wind (Remastered) - Brave")], track="The Second Wind of Autumn")
         check(seen == 1, f"another track: the window that shows a part of it, not the last track's ({seen})")
         # A title of nothing but words that many titles have, in another order.
-        seen = raise_with([dict(other, title="Band: Full Album Live - Brave"),
-                           dict(playing, title="News - Brave", lastActivated=5000)], track="Live (Full Album)")
+        # (Two windows not seen before, so none is remembered.)
+        seen = raise_with([dict(other, id="album", title="Band: Full Album Live - Brave"),
+                           dict(playing, id="news", title="News - Brave", lastActivated=5000)],
+                          track="Live (Full Album)")
         check(seen == 0, f"a title of common words only: the window that has them all ({seen})")
         move(cx, 250)
         warnings[:] = [w for w in warnings if "plasma-wisp:" not in w]
@@ -1074,6 +1076,21 @@ def main():
             lambda: integration.set(track="Eighth video"))
         check(seen == {"Duvet"} and media_player() is brave_own,
               f"music paused, then a preview: still the music, for Play to go on with ({seen})")
+        # That one, and a muted video in another tab, bring the tucked wisp out
+        # no more than any other silence.
+        heard_again()
+        integration.set(playbackStatus=PAUSED)
+        brave_own.set(playbackStatus=PAUSED)
+        under(maximized)
+        wait(4500)
+        before = tucked()
+        came_out = []
+        controller.tuckedChanged.connect(lambda: came_out.append(tucked()))
+        video(integration, "Muted elsewhere", volume=0.0, playbackStatus=PLAYING)
+        wait(500)
+        check(before and tucked() and not came_out,
+              f"tucked, music paused, a muted video starts: it stays tucked ({before}, {came_out})")
+        under()
         # The next song loads, with a preview left over from before.
         heard_again()
         video(integration, "Ninth video", volume=0.0)
