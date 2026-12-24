@@ -310,7 +310,7 @@ QtObject {
             return false;
         }
         return own.playbackStatus === Mpris.PlaybackStatus.Playing
-            || (own.playbackStatus === Mpris.PlaybackStatus.Paused && (source.heldPlaying || source.otherVideo));
+            || (own.playbackStatus === Mpris.PlaybackStatus.Paused && (source.otherVideo || source.heldPlaying));
     }
     onHeldChanged: {
         heldPlaying = held;
