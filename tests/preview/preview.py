@@ -1074,6 +1074,20 @@ def main():
             lambda: integration.set(track="Eighth video"))
         check(seen == {"Duvet"} and media_player() is brave_own,
               f"music paused, then a preview: still the music, for Play to go on with ({seen})")
+        # That one, and a muted video in another tab, bring the tucked wisp out
+        # no more than any other silence.
+        heard_again()
+        integration.set(playbackStatus=PAUSED)
+        brave_own.set(playbackStatus=PAUSED)
+        under(maximized)
+        wait(4500)
+        before = tucked()
+        out = []
+        controller.tuckedChanged.connect(lambda: out.append(tucked()))
+        video(integration, "Muted elsewhere", volume=0.0, playbackStatus=PLAYING)
+        wait(500)
+        check(before and tucked() and not out, f"tucked, music paused, a muted video starts: it stays tucked ({before}, {out})")
+        under()
         # The next song loads, with a preview left over from before.
         heard_again()
         video(integration, "Ninth video", volume=0.0)
