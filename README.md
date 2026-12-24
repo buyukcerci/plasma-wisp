@@ -92,9 +92,10 @@ windows below.
   starts and a camera button when it has a video meeting link (Google
   Meet, Zoom, Teams, Webex, Jitsi, Whereby). Hovering shows its time, the
   meeting service, the event after it, a **Join** button and a button that
-  hides it. With music or a job, the countdown is the capsule's chip, and
-  hovering lists the event first, with the same two buttons. To-dos don't
-  show. See [Calendar and mail](#calendar-and-mail).
+  hides it. With music, the countdown is the capsule's chip; with a job and
+  no music, the capsule shows the event and the job's trail runs round it.
+  Hovering then lists the event first, with the same two buttons. To-dos
+  don't show. See [Calendar and mail](#calendar-and-mail).
 - **New mail:** a mail notification shows its sender and subject with an
   envelope, and how many mails came since you last clicked one ("3 new").
   Clicking does what clicking the notification's popup does, which opens
@@ -401,4 +402,5 @@ by default:
 
 The count is the number of new mails since you last clicked one (it resets
 after 30 minutes), not the unread count of the inbox, which would need the
-wisp to read the mailbox.
+wisp to read the mailbox. When a notification doesn't make clear how many
+mails it is about, no number shows until the count starts again.

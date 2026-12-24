@@ -1331,6 +1331,22 @@ def main():
         notifications.remove(copy.row)
         wait(700)
 
+        # A download that Plasma's browser extension tells of as a job, and that
+        # ends a moment before the browser hides its own progress: shown once.
+        download = notifications.add_job(app="Brave", desktop_entry="brave-browser", summary="Downloading",
+                                         percentage=60, text="big.iso")
+        launcher.set("brave-browser", 60, True)
+        wait(700)
+        launcher.set("brave-browser", 100, True)
+        notifications.update(download.row, percentage=100, jobState=0, jobError=0)
+        wait(1500)
+        launcher.set("brave-browser", 0, False)
+        seen = []
+        for _ in range(50):
+            seen += [title for title in activities() if title not in seen]
+            wait(100)
+        check(seen == ["Done"] and collapsed() == "line", f"a download that is a job too ends once ({seen}, {collapsed()})")
+
         # A job that tells no percentage: none shown, and a trail with no end.
         unknown = notifications.add_job(summary="Deleting", percentage=0, text="3 files")
         wait(700)
@@ -2047,6 +2063,26 @@ def main():
         move(cx, 250)
         wait(900)
 
+        # An event and a job, without music: the pointer opens the list, which
+        # takes a moment to show. A click until then was meant for the event.
+        meeting = {"title": "M\u00fc\u015fteri", "description": "https://us02web.zoom.us/j/123?pwd=x",
+                   "start": now + 4 * minute, "end": now + 34 * minute, "allDay": False, "color": "#e67c73"}
+        copy = notifications.add_job(summary="Copying", percentage=30, text="big.iso to Backup")
+        calendar_test.setProperty("events", [meeting])
+        wait(2500)
+        join = buttons("video")
+        urls.opened.clear()
+        if collapsed() == "event" and join:
+            move(*join[0])
+            wait(60)
+            click(*join[0])
+        wait(300)
+        check(urls.opened == ["https://us02web.zoom.us/j/123?pwd=x"] and wisp.property("expandedMode") == "list",
+              f"Join, as soon as the pointer is there ({urls.opened}, {wisp.property('expandedMode')})")
+        move(cx, 250)
+        notifications.remove(copy.row)
+        wait(900)
+
         # With music, the event is the chip, and hovering lists both.
         play()
         calendar_test.setProperty("events", [
@@ -2162,6 +2198,17 @@ def main():
         shot("39-mail-count")
         check("3 new" in texts() and "New mail" in texts(), f"three mails since the last click ({texts()})")
         wait(5200)
+
+        # One in a language whose texts aren't there, with a number in the
+        # folder's name: no number until the wisp's mail starts from none again.
+        for body in ("Proje 7 klas\u00f6r\u00fcnde 3 yeni e-posta", "2 new emails in Inbox from \"Gmail\""):
+            notifications.notify("New email notify", app="New email notify", notify_rc="akonadi_newmailnotifier_agent",
+                                 app_icon="kmail", body=body)
+            wait(900)
+            check("New mail" in texts() and not any(t.endswith(" new") for t in texts()),
+                  f"how many isn't clear: no number ({texts()})")
+        wait(5200)
+        controller.setProperty("newMail", 0)
 
         # Gmail in a browser tab. The browser gives the site apart from the text.
         notifications.notify("Mehmet Kaya", app="Brave", desktop_entry="brave-browser", origin="mail.google.com",

@@ -25,6 +25,9 @@ QtObject {
     // to raise its window (desktop entry, app name). Set by WispController.
     property var appName: desktopEntry => ""
     property var raiseApp: (desktopEntry, appName) => false
+    // Whether a job of this app (desktop entry) shows, which is then what its
+    // progress is about. Set by WispController.
+    property var hasJob: desktopEntry => false
 
     // The apps with progress to show (ActivityItems), newest first.
     property var items: []
@@ -92,6 +95,12 @@ QtObject {
             detail: ""
             percent: status === "done" ? 100 : progress
 
+            // The job has shown its end already, or still does.
+            onEndedChanged: {
+                if (ended && source.hasJob(desktopEntry)) {
+                    lingering = false;
+                }
+            }
             onShownChanged: Qt.callLater(source.update)
             onActivateRequested: source.raiseApp(desktopEntry, owner)
         }

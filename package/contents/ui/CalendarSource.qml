@@ -64,12 +64,6 @@ QtObject {
         }
     }
 
-    // Today, as a local date at midnight.
-    function day(offset: int): date {
-        const today = new Date();
-        return new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
-    }
-
     // The plugin passes to-dos on as events. What a thing is, it only tells
     // as the title of its section in the Digital Clock's agenda, translated.
     readonly property string todoType: i18ndc("plasmashellprivateplugin", "Agenda listview section title", "Todo")
@@ -83,7 +77,7 @@ QtObject {
         const model = backend.calendar.daysModel;
         const events = [];
         for (const offset of [0, 1]) {
-            for (const data of model.eventsForDate(day(offset))) {
+            for (const data of model.eventsForDate(Events.noon(Date.now(), offset))) {
                 if (data.eventType === todoType) {
                     continue;
                 }
@@ -162,10 +156,10 @@ QtObject {
             }
         }
 
-        // Wake at the next change, but at least every 15 minutes (and at
-        // midnight).
-        const midnight = day(1).getTime() - now + 1000;
-        wakeTimer.interval = Math.min(Events.nextChange(picked, now, 15 * 60000), midnight);
+        // Wake at the next change, but at least every 15 minutes (and when
+        // the next day begins).
+        const tomorrow = Events.nextDay(now) - now + 1000;
+        wakeTimer.interval = Math.max(1000, Math.min(Events.nextChange(picked, now, 15 * 60000), tomorrow));
         wakeTimer.restart();
     }
 

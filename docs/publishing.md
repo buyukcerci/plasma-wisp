@@ -37,7 +37,7 @@ it has to be built on, or for, the user's system.
 | Flatpak | No | - | - |
 | openSUSE OBS | Yes; builds RPM and DEB (and Arch) packages from one project | OBS account, a `.spec` (and Debian files for DEB), public tarball | Medium |
 | Fedora COPR | Yes, Fedora only | Fedora account, a `.spec` | Medium |
-| Ubuntu PPA | Only on Ubuntu releases that ship Plasma 6 and Qt 6.6+ (not 24.04 LTS) | Launchpad account, GPG-signed Debian source package | Medium to high |
+| Ubuntu PPA | Only on Ubuntu releases that ship Plasma 6.6 or newer (not 24.04 LTS) | Launchpad account, GPG-signed Debian source package | Medium to high |
 | KDE (invent.kde.org) | Yes, built by distributions | Incubation: a KDE sponsor, KDE Review, KDE Licensing Policy, REUSE CI, an `org.kde.*` id, and preferably more than one developer ([incubation checklist](https://develop.kde.org/docs/getting-started/add-project/incubation/)) | High, months |
 
 ## Notes per option
