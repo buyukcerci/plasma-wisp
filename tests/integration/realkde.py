@@ -31,7 +31,7 @@ import tempfile
 from pathlib import Path
 
 from PySide6.QtCore import QEventLoop, QProcess, QTimer, QUrl
-from PySide6.QtDBus import QDBusConnection, QDBusInterface
+from PySide6.QtDBus import QDBus, QDBusConnection, QDBusInterface
 from PySide6.QtGui import QColor, QGuiApplication, QImage
 from PySide6.QtQml import QQmlApplicationEngine, QQmlPropertyMap
 from PySide6.QtQuick import QQuickWindow
@@ -143,7 +143,9 @@ class Players:
         """Both in one message, as Plasma's browser integration sends them."""
         control = QDBusInterface(f"org.mpris.MediaPlayer2.{suffix}", "/org/mpris/MediaPlayer2",
                                  "org.wisptest.Control", QDBusConnection.sessionBus())
-        reply = control.call("SetAll", title, "Lumen Coast", art, status, float(volume))
+        # PySide's call() takes four arguments at most.
+        reply = control.callWithArgumentList(QDBus.CallMode.Block, "SetAll",
+                                             [title, "Lumen Coast", art, status, float(volume)])
         if reply.errorMessage():
             print(f"player {suffix}: {reply.errorMessage()}")
 
