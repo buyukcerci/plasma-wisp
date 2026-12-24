@@ -33,6 +33,19 @@ QtObject {
     property var openUrl: url => Qt.openUrlExternally(url)
     property var raiseApp: (desktopEntry, appName) => false
 
+    // What a click on a job does: shows the folder its files go to, or raises
+    // its app when it has none.
+    function open(place: string, desktopEntry: string, appName: string): void {
+        if (place.length > 0) {
+            // A file, maybe still half written, would open in its app: it
+            // shows its folder. Finding out which it is may take a while on
+            // a slow share.
+            Private.LocalFiles.findFolder(place, folder => source?.openUrl(folder));
+        } else {
+            source.raiseApp(desktopEntry, appName);
+        }
+    }
+
     // The jobs to show (ActivityItems), newest first.
     property var items: []
 
@@ -87,7 +100,7 @@ QtObject {
             // Where the copy goes, for a click to open its folder. Only local
             // places: a remote destination (sftp:, smb:, http:) would open in
             // whatever app takes that scheme.
-            function localTarget(): string {
+            place: {
                 const done = String(jobDetails?.effectiveDestUrl ?? "");
                 const url = done.length > 0 ? done : String(jobDetails?.destUrl ?? "");
                 return url.startsWith("file:") ? url : "";
@@ -129,17 +142,7 @@ QtObject {
 
             onShownChanged: Qt.callLater(source.update)
 
-            onActivateRequested: {
-                const target = localTarget();
-                if (target.length > 0) {
-                    // A file, maybe still half written, would open in its
-                    // app: it shows its folder. Finding out which it is may
-                    // take a while on a slow share.
-                    Private.LocalFiles.findFolder(target, folder => source?.openUrl(folder));
-                } else {
-                    source.raiseApp(desktopEntry, applicationName);
-                }
-            }
+            onActivateRequested: source.open(place, desktopEntry, applicationName)
             onPauseToggleRequested: {
                 if (paused) {
                     jobDetails?.resume();

@@ -21,7 +21,8 @@ jobs, notifications with and without Do Not Disturb (the glow, then the
 summary alone, over music, hovered and clicked), light and dark mode, and
 then every setting changed while it runs (position, size, line, glow,
 accent, sources, the pause delay, full-screen windows, right-click), windows
-under the wisp, calendar events and mail. It saves a picture of each state,
+under the wisp, calendar events and mail, and what the line tells under a
+window (all of its states side by side in `line-states.png`). It saves a picture of each state,
 and checks the input area, the buttons, the click that raises the player or
 opens the folder, the cover color, the trail's progress, the glow, and that
 nothing repaints while the wisp rests.
@@ -37,7 +38,7 @@ xvfb-run -a -s "-screen 0 1920x1080x24" python3 tests/preview/preview.py /tmp/wi
 
 All of it takes several minutes. It has parts that stand on their own
 (`media`, `covers`, `browser`, `jobs`, `notices`, `settings`, `looks`,
-`windows`, `calendar`, `mail`); name the ones to run after the folder, and
+`windows`, `calendar`, `mail`, `line`); name the ones to run after the folder, and
 give each its own display to run them side by side:
 
 ```sh

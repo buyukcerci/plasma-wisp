@@ -26,8 +26,11 @@ import io.github.buyukcerci.plasmawisp.private as Private
  * along its edge, as a panel does, so maximized windows start past the
  * capsule. That only works at the top or bottom center; a strip from a
  * corner is not something layer-shell surfaces can reserve here. Or it can be
- * tucked: the line moves flat against the screen edge, slims down and takes
- * no clicks, so whatever is under it (a browser's tabs, say) can be clicked.
+ * tucked: it stays the line and takes no clicks, so whatever is under it (a
+ * browser's tabs, say) can be clicked.
+ *
+ * The line always lies flat against the screen edge; only the capsule keeps
+ * its distance (edgeOffset).
  */
 Window {
     id: root
@@ -39,7 +42,7 @@ Window {
 
     // Where on the screen (WispWindow.Position).
     property int position: WispWindow.TopCenter
-    // The distance from the screen edge, in pixels.
+    // The capsule's distance from the screen edge, in pixels.
     property int edgeOffset: 10
     // The wisp's size, 1 being its usual size.
     property real sizeScale: 1
@@ -168,12 +171,13 @@ Window {
             id: wisp
 
             readonly property real side: root.sideMargin / stage.scale
-            // Tucked as the line, it lies flat against the screen edge.
-            property real gap: root.tucked && !capsuleShown ? 0 : root.edgeOffset
+            // As the line, it lies flat against the screen edge.
+            property real gap: capsuleShown ? root.edgeOffset : 0
             Behavior on gap {
                 NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
             }
 
+            linePixel: 1 / stage.scale
             alignment: root.atLeft ? Qt.AlignLeft : root.atRight ? Qt.AlignRight : Qt.AlignHCenter
             growUp: root.atBottom
             tucked: root.tucked

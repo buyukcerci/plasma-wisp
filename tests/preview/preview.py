@@ -52,7 +52,7 @@ UI = HERE.parent.parent / "package" / "contents" / "ui"
 
 STOPPED, PLAYING, PAUSED = 1, 2, 3  # Mpris.PlaybackStatus values
 
-PARTS = ("media", "covers", "browser", "jobs", "notices", "settings", "looks", "windows", "calendar", "mail")
+PARTS = ("media", "covers", "browser", "jobs", "notices", "settings", "looks", "windows", "calendar", "mail", "line")
 
 failures = []
 
@@ -492,6 +492,11 @@ def main():
     screen = window.property("screenGeometry")
     maximized = {"geometry": QRect(screen.x(), screen.y(), screen.width(), screen.height() - 40), "maximized": True}
 
+    def forget():
+        """Nothing missed, no ended job: the plain line."""
+        controller.setProperty("missed", [])
+        controller.setProperty("endedJob", None)
+
     def part(name):
         """Whether to run this part; if so, starts it from the idle line,
         with nothing left of the part before it."""
@@ -504,6 +509,7 @@ def main():
         player.set(**dict(FakePlayer().values, track="Midnight Drive", artist="Lumen Coast", artUrl=local_cover))
         player.log.clear()
         reset()
+        forget()
         calendar_test.setProperty("loads", 0)
         tasks_test.setProperty("windows", [])
         move(window.width() // 2, 250)
@@ -516,11 +522,13 @@ def main():
     if part("media"):
         # Idle.
         shot("1-idle")
-        check(hit() == (cx - 80 - 8, 0, 176, 24), f"idle input area hugs the line {hit()}")
+        check(hit() == (cx - 80 - 8, 0, 176, 12), f"idle input area hugs the line {hit()}")
+        check(wisp.property("height") == 2 and wisp.property("y") == 0 and alpha_at(cx, 0) > 0,
+              f"idle: a slim line at the screen edge ({wisp.property('height')} at {wisp.property('y')})")
         check(rests(1000), "idle: nothing repaints")
 
         # Hovering the idle line widens it.
-        move(cx, 12)
+        move(cx, 5)
         wait(800)
         shot("2-idle-hover")
         check(wisp.property("width") == 220, "hovered line widens to 220")
@@ -1497,7 +1505,7 @@ def main():
         settings(position=3, edgeOffset=20)
         h = window.height()
         check(h == 310 + 20, f"bottom: room for the offset ({h})")
-        check(hit() == (cx - 88, h - 20 - 4 - 10, 176, 10 + 4 + 20), f"bottom: input area from the line to the edge {hit()}")
+        check(hit() == (cx - 88, h - 2 - 10, 176, 10 + 2), f"bottom: input area from the line to the edge {hit()}")
         shot("20-bottom-idle")
         play()
         check(hit() == (cx - 158, h - 20 - 40 - 10, 316, 10 + 40 + 20), f"bottom: capsule grows upward {hit()}")
@@ -1526,13 +1534,13 @@ def main():
         check(hit() == (cx - 150 * 1.5 - 12, 0, 474, 10 + 60 + 15), f"150%: capsule input area {hit()}")
         shot("24-large")
         stop()
-        check(hit() == (cx - 80 - 12, 0, 184, 10 + 4 + 15), f"150%: the line keeps its length on screen {hit()}")
+        check(hit() == (cx - 80 - 12, 0, 184, 2 + 15), f"150%: the line keeps its length on screen {hit()}")
         reset()
         cx = window.width() // 2
 
         # Line length and thickness.
         settings(lineLength=240, lineThickness=6)
-        check(hit() == (cx - 120 - 8, 0, 256, 26), f"a longer, thicker line {hit()}")
+        check(hit() == (cx - 120 - 8, 0, 256, 6 + 10), f"a longer, thicker line {hit()}")
         shot("25-long-line")
         reset()
 
@@ -1540,7 +1548,7 @@ def main():
         # something happens.
         settings(hideIdleLine=True)
         check(window.property("inputRect").width() == 0, "hidden line: no input area")
-        check(alpha_at(cx, 12) == 0, "hidden line: nothing drawn")
+        check(alpha_at(cx, 0) == 0, "hidden line: nothing drawn")
         check(rests(800), "hidden line: nothing repaints")
         notifications.notify("Hello again")
         wait(300)
@@ -1549,14 +1557,20 @@ def main():
         shot("26-hidden-line-notice")
         check(hit()[2] == 396, f"hidden line: the summary takes the pointer {hit()}")
         wait(4800)
-        check(alpha_at(cx, 12) == 0 and window.property("inputRect").width() == 0,
-              "hidden line: gone again after the summary")
+        check(alpha_at(cx, 0) > 0 and hit()[2] == 176, f"hidden line: a missed notification keeps it there {hit()}")
+        move(cx, 5)
+        wait(900)
+        check(notice_shown() and "Hello again" in texts(), f"hovered: shows what was missed ({texts()})")
+        move(cx, 250)
+        wait(3600)
+        check(alpha_at(cx, 0) == 0 and window.property("inputRect").width() == 0,
+              "hidden line: gone again once someone looked")
         settings(notificationSummary=False)
         notifications.notify("Glow only")
         wait(300)
-        check(alpha_at(cx, 12) > 0, "hidden line, summary off: shown while it glows")
+        check(alpha_at(cx, 0) > 0, "hidden line, summary off: shown while it glows")
         wait(2500)
-        check(alpha_at(cx, 12) == 0, "hidden line, summary off: gone again after the glow")
+        check(alpha_at(cx, 0) == 0, "hidden line, summary off: gone again after the glow")
         play()
         check(hit() == (cx - 158, 0, 316, 60), f"hidden line: music still shows the capsule {hit()}")
         stop()
@@ -1665,6 +1679,7 @@ def main():
         # Inside the capsule, between the title and the bar meter.
         on_glass = (cx + 40, 10 + 32)
         for mode in ("dark", "light"):
+            forget()
             settings(systemDark=mode == "dark")
             check(wisp.property("dark") == (mode == "dark"), f"{mode} color scheme: {mode} wisp")
             shot(f"28-{mode}-idle")
@@ -1836,11 +1851,11 @@ def main():
         # clicks, or the idle line taking the pointer again.
         def looks():
             r = window.property("inputRect")
-            if r.width() == 0 and wisp.property("height") == 2 and alpha_at(cx, 0) > 0 and alpha_at(cx, 12) < 60:
+            if r.width() == 0 and wisp.property("height") == 2 and alpha_at(cx, 0) > 0:
                 return "tucked"
-            if round(r.width()) == 176 and wisp.property("height") > 2 and alpha_at(cx, 12) > 200:
+            if round(r.width()) == 176 and wisp.property("height") == 2 and alpha_at(cx, 0) > 0:
                 return "line"
-            return f"neither (height {wisp.property('height')}, input {hit()}, alpha {alpha_at(cx, 0)}/{alpha_at(cx, 12)})"
+            return f"neither (height {wisp.property('height')}, input {hit()}, alpha {alpha_at(cx, 0)})"
 
         def day(what, expected, **brave):
             brave = {"id": "brave", "appId": "brave-origin", "pid": 500, "lastActivated": 0, **maximized, **brave}
@@ -1945,11 +1960,15 @@ def main():
         under()
 
         # Far from the edge, there may be a title bar in between: only the wisp
-        # itself takes the pointer.
+        # itself takes the pointer. The line stays at the edge.
+        forget()
         settings(underWindow=2, edgeOffset=60)
-        check(hit() == (cx - 88, 50, 176, 24), f"60 px from the edge: the input area stays with the line {hit()}")
+        check(hit() == (cx - 88, 0, 176, 12), f"60 px from the edge: the line stays at the edge {hit()}")
+        play()
+        check(hit() == (cx - 158, 50, 316, 60), f"60 px from the edge: the input area stays with the capsule {hit()}")
         settings(edgeOffset=20)
-        check(hit() == (cx - 88, 0, 176, 34), f"20 px: it reaches the edge {hit()}")
+        check(hit() == (cx - 158, 0, 316, 70), f"20 px: it reaches the edge {hit()}")
+        stop()
         reset()
 
         # Making room takes effect with the next frame, so there has to be one.
@@ -1964,9 +1983,9 @@ def main():
         for percent in (100, 50):
             settings(lineLength=600, sizePercent=percent)
             middle = window.width() // 2
-            move(middle, 11)
+            move(middle, 5)
             wait(800)
-            ends = (alpha_at(1, 10 + 1), alpha_at(window.width() - 2, 10 + 1))
+            ends = (alpha_at(1, 1), alpha_at(window.width() - 2, 1))
             check(max(ends) < 40, f"a 600 px line, hovered, at {percent}%: fades out within the window {ends}")
             move(middle, 250)
             check(window.property("zone").width() >= 600, f"and counts as under a window where it is ({window.property('zone')})")
@@ -2282,6 +2301,278 @@ def main():
         wait(900)
         check(notice_shown() and controller.property("newMail") == 0, "sending failed: not counted as new mail")
         wait(5000)
+
+    if part("line"):
+        # What the line tells under a window (LineStates), and what it keeps
+        # until someone looks. The states also go side by side into one picture,
+        # line-states.png: at their real size and enlarged, on a dark strip of
+        # tabs.
+        rows = []
+
+        def spot(share, y=0):
+            """The color of the line this far along it."""
+            p = wisp.mapToScene(QPointF(wisp.width() * share, 0))
+            return color_at(round(p.x()), y)
+
+        def hue_is(color, hue):
+            diff = abs(color.hslHueF() * 360 - hue)
+            return color.hslSaturationF() > 0.3 and color.alpha() > 150 and min(diff, 360 - diff) < 14
+
+        def told():
+            return wisp.property("lineMark")
+
+        def tuck():
+            """Until the news is over."""
+            return soon(lambda: tucked() and not notice_shown(), 12000) and wait(900) is None
+
+        def keep(name):
+            shot(f"50-line-{name}")
+            picture = window.grabWindow()
+            rows.append((name, picture.copy(QRect(cx - 120, 0, 240, 14))))
+
+        GREEN, AMBER, RED, BLUE = 145, 28, 354, 201
+        under(maximized)
+        keep("plain")
+
+        # A copy: the line fills as far as it has come.
+        copy = notifications.add_job(summary="Copying", percentage=30, text="a.zip to Backup",
+                                     destUrl=QUrl("file:///home/osman/Backup"))
+        wait(600)
+        check(not tucked() and collapsed() == "job", "a copy starts: the capsule first")
+        tuck()
+        check(told() == "progress" and abs(wisp.property("lineShare") - 0.3) < 0.01,
+              f"then the line tells how far it is ({told()}, {wisp.property('lineShare')})")
+        check(hue_is(spot(0.25), BLUE) and spot(0.6).alpha() < 90 and spot(0.6).alpha() > 20,
+              f"filled to there, a faint track after it ({spot(0.25).name(QColor.HexArgb)}, {spot(0.6).name(QColor.HexArgb)})")
+        check(window.property("inputRect").width() == 0, "and still takes no clicks")
+        check(rests(1000), "no progress: nothing repaints")
+        notifications.update(copy.row, percentage=62)
+        check(frames_during(500) > 5, "progress: the line grows")
+        check(rests(1000), "and rests again")
+        check(hue_is(spot(0.55), BLUE) and spot(0.75).alpha() < 90, "filled to 62%")
+        keep("progress")
+        bright = spot(0.55).alpha()
+        copy.suspend()
+        wait(700)
+        tuck()
+        check(wisp.property("allPaused") and spot(0.55).alpha() < bright - 40,
+              f"the copy paused: dimmer ({bright}, then {spot(0.55).alpha()})")
+        copy.resume()
+        wait(500)
+        # It fails: a red bar that breaks off there, until someone looks.
+        notifications.update(copy.row, jobState=0, jobError=28)
+        wait(700)
+        check(not tucked() and "Failed" in " ".join(texts()), f"it fails: the capsule says so ({texts()})")
+        tuck()
+        check(told() == "failed" and hue_is(spot(0.5), RED) and spot(0.63).alpha() < 60 and spot(0.8).alpha() > 20,
+              f"then a red bar that breaks off at 62% ({told()}, {spot(0.5).name(QColor.HexArgb)}, "
+              f"{spot(0.63).name(QColor.HexArgb)}, {spot(0.8).name(QColor.HexArgb)})")
+        check(rests(1000), "a failed job's mark: nothing repaints")
+        keep("failed")
+        # One that goes well meanwhile does not hide it.
+        launcher.set("brave-browser", 40, True)
+        wait(600)
+        tuck()
+        check(told() == "progress" and abs(wisp.property("lineShare") - 0.4) < 0.01,
+              f"a browser's download fills the line too ({told()}, {wisp.property('lineShare')})")
+        launcher.set("brave-browser", 100, True)
+        launcher.set("brave-browser", 0, False)
+        wait(600)
+        tuck()
+        check(told() == "failed", f"the download is done: the failed copy still waits ({told()})")
+        # The shortcut shows it again, and then it is over.
+        controller.peek()
+        wait(900)
+        check(not tucked() and activities() == ["Failed"], f"shortcut: the failed copy again ({activities()})")
+        tuck()
+        check(told() == "" and not activities(), f"seen: the plain line ({told()}, {activities()})")
+
+        # A finished one: green, also on the free desktop, until hovered.
+        copy = notifications.add_job(summary="Copying", percentage=50, text="b.zip to Backup",
+                                     destUrl=QUrl("file:///home/osman/Backup"))
+        wait(500)
+        notifications.update(copy.row, percentage=100, jobState=0, jobError=0)
+        wait(500)
+        tuck()
+        check(told() == "done" and all(hue_is(spot(at), GREEN) for at in (0.05, 0.25, 0.95)),
+              f"a finished copy: the whole line green ({told()}, {spot(0.05).name(QColor.HexArgb)})")
+        keep("done")
+        under()
+        check(told() == "done" and hit()[2] == 176, f"no window under it: still there, and takes the pointer {hit()}")
+        move(cx, 5)
+        wait(900)
+        check(collapsed() == "job" and activities() == ["Done"], f"hovered: the finished copy ({activities()})")
+        urls.opened.clear()
+        move(cx, 30)
+        wait(300)
+        click(cx - 120, 40)
+        wait(200)
+        check(urls.opened == ["file:///home/osman/Backup"], f"a click still opens its folder {urls.opened}")
+        move(cx, 250)
+        wait(2500)
+        check(told() == "" and collapsed() == "line" and controller.property("endedJob") is None,
+              f"looked at: the plain line ({told()}, {collapsed()})")
+        # One that ends under the pointer has been seen.
+        copy = notifications.add_job(summary="Copying", percentage=50, text="c.zip to Backup")
+        wait(500)
+        move(cx, 30)
+        wait(500)
+        notifications.update(copy.row, percentage=100, jobState=0, jobError=0)
+        wait(500)
+        move(cx, 250)
+        wait(5000)
+        check(told() == "" and collapsed() == "line", f"it ends under the pointer: no mark ({told()})")
+
+        # Missed notifications: a dot each.
+        under(maximized)
+        first = notifications.notify("Yeni mesaj", **chat)
+        wait(600)
+        check(notice_shown() and "Telegram" in texts(), "a notification: its summary, with the app's name")
+        tuck()
+        check(wisp.property("missed") == 1 and rests(1000), f"missed: one dot, at rest ({wisp.property('missed')})")
+        dot = (cx + 80 - 4 + 2, 3)
+        check(color_at(*dot).alpha() > 150 and color_at(dot[0] + 9, 3).alpha() < 60, "at the line's right end")
+        notifications.notify("\u0130kinci", **chat)
+        wait(600)
+        tuck()
+        check(color_at(dot[0] + 9, 3).alpha() > 150, "two missed: two dots")
+        keep("two missed")
+        for title in ("\u00dc\u00e7", "D\u00f6rt", "Be\u015f"):
+            notifications.notify(title, **chat)
+            wait(300)
+        tuck()
+        check(wisp.property("missed") == 5 and color_at(dot[0] + 27, 3).alpha() > 150, "five missed: the third one is longer")
+        launcher.set("brave-browser", 62, True)
+        wait(600)
+        tuck()
+        check(told() == "progress" and color_at(*dot).alpha() > 150, "and beside a download")
+        keep("download, five missed")
+        launcher.set("brave-browser", 10, True)
+        launcher.set("brave-browser", 0, False)
+        wait(900)
+        # Dealt with in Plasma: closed there, or read in its history.
+        notifications.remove(first)
+        wait(200)
+        check(wisp.property("missed") == 4, f"one closed in Plasma: no longer missed ({wisp.property('missed')})")
+        controller.peek()
+        wait(900)
+        check("Be\u015f" in texts() and "4 new" in texts(), f"shortcut: the newest, and how many ({texts()})")
+        shot("51-line-missed-look")
+        tuck()
+        check(wisp.property("missed") == 0 and color_at(*dot).alpha() < 60, "looked at: no dots")
+        notifications.notify("Alt\u0131", **chat)
+        wait(300)
+        tuck()
+        check(wisp.property("missed") == 1, "missed again")
+        notifications.read_history()
+        wait(500)
+        check(wisp.property("missed") == 0, "Plasma's history was looked at: none missed")
+        # The summary hovered while it shows: seen.
+        notifications.notify("Yedi", **chat)
+        wait(700)
+        move(cx, 30)
+        wait(300)
+        move(cx, 250)
+        tuck()
+        check(wisp.property("missed") == 0, "its summary was hovered: not missed")
+        # Both a missed one and a finished copy: one after the other.
+        notifications.notify("Sekiz", **chat)
+        copy = notifications.add_job(summary="Copying", percentage=50, text="d.zip to Backup")
+        wait(500)
+        notifications.update(copy.row, percentage=100, jobState=0, jobError=0)
+        wait(500)
+        tuck()
+        controller.peek()
+        wait(900)
+        check(notice_shown() and "Sekiz" in texts(), "shortcut: the notification first")
+        check(soon(lambda: not notice_shown() and any("Done" in t for t in texts()), 7000), f"then the copy ({texts()})")
+        tuck()
+        check(told() == "" and wisp.property("missed") == 0, "then nothing is left")
+        # With no summary there is nothing to look at later either.
+        settings(notificationSummary=False)
+        notifications.notify("Dokuz", **chat)
+        wait(3000)
+        check(wisp.property("missed") == 0, "summary off: no dots")
+        settings(notificationSummary=True)
+
+        # A meeting: shorter by the minute, orange.
+        now = QDateTime.currentMSecsSinceEpoch()
+        calendar_test.setProperty("events", [{"title": "Standup", "start": now + 4 * 60000 - 5000, "end": now + 20 * 60000}])
+        controller.setProperty("calendarEvents", True)
+        wait(900)
+        tuck()
+        check(told() == "meeting" and abs(wisp.property("lineShare") - 0.4) < 0.01,
+              f"a meeting in 4 of 10 minutes ({told()}, {wisp.property('lineShare')})")
+        check(hue_is(spot(0.33), AMBER) and hue_is(spot(0.67), AMBER) and spot(0.2).alpha() < 90 and spot(0.8).alpha() < 90,
+              f"an orange bar in the middle ({spot(0.33).name(QColor.HexArgb)}, {spot(0.2).name(QColor.HexArgb)})")
+        check(rests(1000), "a meeting coming up: nothing repaints")
+        keep("meeting")
+        controller.setProperty("calendarEvents", False)
+        calendar_test.setProperty("events", [])
+        wait(600)
+
+        # Paused music parts the line, until the capsule would let it go.
+        settings(pauseHideDelay=9)
+        play()
+        tuck()
+        check(told() == "", f"music plays: the usual line ({told()})")
+        player.set(playbackStatus=PAUSED)
+        wait(600)
+        tuck()
+        middle, side = spot(0.5), spot(0.42)
+        check(told() == "paused" and middle.alpha() < 90 and side.alpha() > 150 and spot(0.1).alpha() < 60,
+              f"paused: in two parts ({told()}, {side.name(QColor.HexArgb)}, {middle.name(QColor.HexArgb)})")
+        keep("music paused")
+        check(soon(lambda: told() == "", 8000), "paused for long: the usual line")
+        stop()
+        reset()
+
+        # Elsewhere, and in light mode.
+        copy = notifications.add_job(summary="Copying", percentage=62, text="e.zip to Backup")
+        for title in ("Bir", "\u0130ki", "\u00dc\u00e7", "D\u00f6rt"):
+            notifications.notify(title, **chat)
+        wait(500)
+        tuck()
+        settings(systemDark=False)
+        shot("52-line-light")
+        settings(systemDark=True, position=3)
+        under({"geometry": QRect(screen.x(), screen.y(), screen.width(), screen.height()), "maximized": True})
+        tuck()
+        bottom = window.height() - 1
+        check(hue_is(spot(0.5, bottom), BLUE) and color_at(dot[0], bottom - 3).alpha() > 150,
+              f"at the bottom: the line and its dots at that edge ({spot(0.5, bottom).name(QColor.HexArgb)})")
+        shot("53-line-bottom")
+        settings(position=2)
+        under(maximized)
+        tuck()
+        left = wisp.mapToScene(QPointF(0, 0)).x()
+        check(color_at(round(left) + 1, 3).alpha() > 150, "top right: the dots at the left end")
+        shot("54-line-right")
+        settings(position=0, sizePercent=150)
+        tuck()
+        cx = window.width() // 2
+        check(color_at(cx + 80 - 2, 3).alpha() > 150 and wisp.property("height") * 1.5 == 2, "at 150%: the same size on screen")
+        shot("55-line-150")
+        reset()
+        cx = window.width() // 2
+        notifications.remove(copy.row)
+        wait(500)
+        check(told() == "", f"a cancelled copy leaves no mark ({told()})")
+        forget()
+        under()
+
+        # All of them in one picture.
+        zoom, height = 4, 76
+        sheet = QImage(240 * zoom + 460, height * len(rows), QImage.Format_RGB32)
+        sheet.fill(QColor("#0f1218"))
+        painter = QPainter(sheet)
+        for i, (name, picture) in enumerate(rows):
+            painter.setPen(QColor("#cfd5e2"))
+            painter.drawText(QRect(12, i * height, 170, height - 8), Qt.AlignVCenter, name)
+            painter.drawImage(190, i * height + 8, picture)
+            painter.drawImage(QRect(450, i * height + 8, 240 * zoom, 14 * zoom), picture)
+        painter.end()
+        sheet.save(str(out / "line-states.png"))
 
     qml_warnings = [w for w in warnings if "ui/" in w or "Preview" in w]
     for w in qml_warnings:

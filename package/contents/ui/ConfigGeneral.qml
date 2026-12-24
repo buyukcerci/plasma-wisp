@@ -82,7 +82,7 @@ KCM.SimpleKCM {
 
         RowLayout {
             id: edgeOffsetBoxRow
-            Kirigami.FormData.label: i18n("Distance from the edge:")
+            Kirigami.FormData.label: i18n("Capsule's distance from the edge:")
             Kirigami.FormData.buddyFor: edgeOffsetBox
             QQC2.SpinBox {
                 id: edgeOffsetBox
@@ -177,6 +177,15 @@ KCM.SimpleKCM {
             QQC2.Label {
                 text: i18n("px")
             }
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.disabledTextColor
+            text: i18n("The line lies flat at the screen edge. With a window under it, it is 2 px thick at most.")
         }
 
         QQC2.CheckBox {

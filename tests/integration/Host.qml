@@ -43,6 +43,11 @@ Item {
             popups.timeOut();
         } else if (name === "click-notice") {
             controller.window.wisp.noticeActivated(controller.window.wisp.notice);
+        } else if (name === "read-history") {
+            // As the widget does when its history closes.
+            popups.lastRead = undefined;
+        } else if (name === "close-popup") {
+            popups.close(popups.index(0, 0));
         } else if (name === "under-window") {
             controller.underWindow = Number(value);
         }
@@ -126,6 +131,9 @@ Item {
             bridge.screen = window.screen ? `${window.screen.virtualX},${window.screen.virtualY} ${window.screen.width}x${window.screen.height}` : "";
             bridge.zone = `${window.zone.x},${window.zone.y} ${window.zone.width}x${window.zone.height}`;
             bridge.tucked = controller.tucked;
+            bridge.missed = wisp.missed;
+            bridge.lineMark = wisp.lineMark;
+            bridge.lineShare = wisp.lineShare;
             bridge.inputWidth = window.inputRect.width;
             bridge.wispHeight = wisp.height;
             bridge.mediaActive = wisp.mediaActive;

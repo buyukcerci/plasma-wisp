@@ -112,7 +112,7 @@ msgid "Top right"
 msgstr ""
 
 #: package/contents/ui/ConfigGeneral.qml:85
-msgid "Distance from the edge:"
+msgid "Capsule's distance from the edge:"
 msgstr ""
 
 #: package/contents/ui/ConfigGeneral.qml:95
@@ -177,168 +177,173 @@ msgstr ""
 msgid "Line thickness:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:184
+#: package/contents/ui/ConfigGeneral.qml:188
+msgid "The line lies flat at the screen edge. With a window under it, it is 2 px thick at most."
+msgstr ""
+
+#: package/contents/ui/ConfigGeneral.qml:193
 msgid "When idle:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:185
+#: package/contents/ui/ConfigGeneral.qml:194
 msgid "Hide the line, show only when something happens"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:190
+#: package/contents/ui/ConfigGeneral.qml:199
 msgid "Look"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:194
+#: package/contents/ui/ConfigGeneral.qml:203
 msgid "Theme:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:195
+#: package/contents/ui/ConfigGeneral.qml:204
 msgid "Automatic (follow the color scheme)"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:195
+#: package/contents/ui/ConfigGeneral.qml:204
 msgid "Dark"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:195
+#: package/contents/ui/ConfigGeneral.qml:204
 msgid "Light"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:202
+#: package/contents/ui/ConfigGeneral.qml:211
 msgid "Glow:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:222 package/contents/ui/format.js:74
+#: package/contents/ui/ConfigGeneral.qml:231
+#: package/contents/ui/format.js:74
 msgctxt "a percentage"
 msgid "%1%"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:222
+#: package/contents/ui/ConfigGeneral.qml:231
 msgid "Off"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:231
+#: package/contents/ui/ConfigGeneral.qml:240
 msgid "Accent color:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:233
+#: package/contents/ui/ConfigGeneral.qml:242
 msgid "From the cover art, else the system's"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:240
+#: package/contents/ui/ConfigGeneral.qml:249
 msgid "System accent color"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:248
+#: package/contents/ui/ConfigGeneral.qml:257
 msgid "Custom:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:261
+#: package/contents/ui/ConfigGeneral.qml:270
 msgid "Activity"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:266
+#: package/contents/ui/ConfigGeneral.qml:275
 msgid "Show:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:267
+#: package/contents/ui/ConfigGeneral.qml:276
 msgid "Music and videos"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:272
+#: package/contents/ui/ConfigGeneral.qml:281
 msgid "File copies and other jobs"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:277
+#: package/contents/ui/ConfigGeneral.qml:286
 msgid "Downloads and other app progress"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:282
+#: package/contents/ui/ConfigGeneral.qml:291
 msgid "A glow when a notification pops up"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:287
+#: package/contents/ui/ConfigGeneral.qml:296
 msgid "A short summary of the notification"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:292
+#: package/contents/ui/ConfigGeneral.qml:301
 msgid "Summary stays for:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:303
+#: package/contents/ui/ConfigGeneral.qml:312
 msgid "seconds"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:327
+#: package/contents/ui/ConfigGeneral.qml:336
 msgid "Stays until it stops"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:330
+#: package/contents/ui/ConfigGeneral.qml:339
 msgid "Goes after 1 second"
 msgid_plural "Goes after %1 seconds"
 msgstr[0] ""
 msgstr[1] ""
 
-#: package/contents/ui/ConfigGeneral.qml:332
+#: package/contents/ui/ConfigGeneral.qml:341
 msgid "Goes after 1 minute"
 msgid_plural "Goes after %1 minutes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: package/contents/ui/ConfigGeneral.qml:335
+#: package/contents/ui/ConfigGeneral.qml:344
 msgid "Paused media:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:353
+#: package/contents/ui/ConfigGeneral.qml:362
 msgid "Calendar and mail"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:358
+#: package/contents/ui/ConfigGeneral.qml:367
 msgid "Calendar:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:359
+#: package/contents/ui/ConfigGeneral.qml:368
 msgid "Show the next event before it starts"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:364
+#: package/contents/ui/ConfigGeneral.qml:373
 msgid "Show it:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:375
+#: package/contents/ui/ConfigGeneral.qml:384
 msgid "minutes before"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:386
+#: package/contents/ui/ConfigGeneral.qml:395
 msgid "Events come from the calendars of KDE's PIM apps: add your Google or other account in Merkuro Calendar or KOrganizer, then tick the calendars on the Calendars page here. The wisp never signs in to Google itself."
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:387
+#: package/contents/ui/ConfigGeneral.qml:396
 msgid "Needs Plasma's calendar add-on for KDE's PIM apps (the kdepim-addons package) and an account in Merkuro Calendar or KOrganizer."
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:392
+#: package/contents/ui/ConfigGeneral.qml:401
 msgid "Mail:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:394
+#: package/contents/ui/ConfigGeneral.qml:403
 msgid "Show new mail with its sender and subject"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:403
+#: package/contents/ui/ConfigGeneral.qml:412
 msgid "Works with the new-mail notifications of KMail, Thunderbird and other mail apps, and of Gmail open in a browser tab with its notifications on."
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:411
+#: package/contents/ui/ConfigGeneral.qml:420
 msgid "For a click on a KMail notice to open that mail, turn on \"Show Action Buttons\" in KMail: Settings → Configure KMail → Accounts → Receiving → Other Actions…. Until then a click only brings KMail forward."
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:414
+#: package/contents/ui/ConfigGeneral.qml:423
 msgid "Check Again"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:428
+#: package/contents/ui/ConfigGeneral.qml:437
 msgid "Changes show on the wisp as soon as you press Apply. Right-click the wisp to open these settings again."
 msgstr ""
 
@@ -362,27 +367,27 @@ msgctxt "@action:button a job"
 msgid "Cancel"
 msgstr ""
 
-#: package/contents/ui/JobSource.qml:108
+#: package/contents/ui/JobSource.qml:121
 msgctxt "a job"
 msgid "Done"
 msgstr ""
 
-#: package/contents/ui/JobSource.qml:109
+#: package/contents/ui/JobSource.qml:122
 msgctxt "a job"
 msgid "Failed"
 msgstr ""
 
-#: package/contents/ui/JobSource.qml:110
+#: package/contents/ui/JobSource.qml:123
 msgctxt "a job with no name"
 msgid "Working"
 msgstr ""
 
-#: package/contents/ui/JobSource.qml:120
+#: package/contents/ui/JobSource.qml:133
 msgctxt "amount done, total amount"
 msgid "%1 of %2"
 msgstr ""
 
-#: package/contents/ui/JobSource.qml:122
+#: package/contents/ui/JobSource.qml:135
 msgctxt "amount per second"
 msgid "%1/s"
 msgstr ""
@@ -397,11 +402,18 @@ msgctxt "@action:button media"
 msgid "Next track"
 msgstr ""
 
-#: package/contents/ui/NotificationCompact.qml:28
+#: package/contents/ui/NotificationCompact.qml:30
 msgid "New mail"
 msgstr ""
 
-#: package/contents/ui/NotificationCompact.qml:34
+#: package/contents/ui/NotificationCompact.qml:36
+msgctxt "notifications missed since the last look"
+msgid "%1 new"
+msgid_plural "%1 new"
+msgstr[0] ""
+msgstr[1] ""
+
+#: package/contents/ui/NotificationCompact.qml:39
 msgctxt "new mails since one was last opened"
 msgid "%1 new"
 msgid_plural "%1 new"

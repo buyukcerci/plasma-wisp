@@ -15,21 +15,26 @@ import org.kde.kirigami as Kirigami
  *
  * New mail shows its sender and subject, with an envelope, and how many
  * mails came since the wisp's mail was last clicked ("3 new"). A calendar
- * reminder gets a calendar mark.
+ * reminder gets a calendar mark. When the wisp is asked for what was missed,
+ * the newest one shows, with how many there are.
  */
 ContentLayer {
     id: compact
 
     // What NotificationPulse.arrived() gives: appName, iconName, summary,
-    // body, kind; for mail also sender, subject and newCount.
+    // body, kind; for mail also sender, subject and newCount; and missed, how
+    // many it stands for, when it shows because someone looked.
     property var notice: null
 
     readonly property bool mail: notice?.kind === "mail"
     readonly property string title: mail ? (notice?.sender || i18n("New mail")) : (notice?.summary || notice?.appName || "")
     readonly property string body: (mail ? notice?.subject : notice?.body) ?? ""
     // The app's name next to the title, unless the title already is it; for
-    // mail, how many came.
+    // mail, how many came, and for missed ones, how many there are.
     readonly property string appName: {
+        if ((notice?.missed ?? 0) > 1) {
+            return i18ncp("notifications missed since the last look", "%1 new", "%1 new", notice.missed);
+        }
         if (mail && (notice?.newCount ?? 0) > 1) {
             return i18ncp("new mails since one was last opened", "%1 new", "%1 new", notice.newCount);
         }

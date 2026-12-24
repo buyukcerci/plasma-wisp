@@ -109,8 +109,8 @@ msgid "Top right"
 msgstr "Sağ üst"
 
 #: package/contents/ui/ConfigGeneral.qml:85
-msgid "Distance from the edge:"
-msgstr "Kenara uzaklık:"
+msgid "Capsule's distance from the edge:"
+msgstr "Kapsülün kenara uzaklığı:"
 
 #: package/contents/ui/ConfigGeneral.qml:95
 #: package/contents/ui/ConfigGeneral.qml:162
@@ -174,168 +174,173 @@ msgstr "Çizgi uzunluğu:"
 msgid "Line thickness:"
 msgstr "Çizgi kalınlığı:"
 
-#: package/contents/ui/ConfigGeneral.qml:184
+#: package/contents/ui/ConfigGeneral.qml:188
+msgid "The line lies flat at the screen edge. With a window under it, it is 2 px thick at most."
+msgstr "Çizgi ekranın kenarına yaslanır. Altında bir pencere varken kalınlığı en fazla 2 px olur."
+
+#: package/contents/ui/ConfigGeneral.qml:193
 msgid "When idle:"
 msgstr "Boştayken:"
 
-#: package/contents/ui/ConfigGeneral.qml:185
+#: package/contents/ui/ConfigGeneral.qml:194
 msgid "Hide the line, show only when something happens"
 msgstr "Çizgiyi gizle, yalnızca bir şey olunca göster"
 
-#: package/contents/ui/ConfigGeneral.qml:190
+#: package/contents/ui/ConfigGeneral.qml:199
 msgid "Look"
 msgstr "Görünüş"
 
-#: package/contents/ui/ConfigGeneral.qml:194
+#: package/contents/ui/ConfigGeneral.qml:203
 msgid "Theme:"
 msgstr "Tema:"
 
-#: package/contents/ui/ConfigGeneral.qml:195
+#: package/contents/ui/ConfigGeneral.qml:204
 msgid "Automatic (follow the color scheme)"
 msgstr "Otomatik (renk şemasına uyar)"
 
-#: package/contents/ui/ConfigGeneral.qml:195
+#: package/contents/ui/ConfigGeneral.qml:204
 msgid "Dark"
 msgstr "Koyu"
 
-#: package/contents/ui/ConfigGeneral.qml:195
+#: package/contents/ui/ConfigGeneral.qml:204
 msgid "Light"
 msgstr "Açık"
 
-#: package/contents/ui/ConfigGeneral.qml:202
+#: package/contents/ui/ConfigGeneral.qml:211
 msgid "Glow:"
 msgstr "Parıltı:"
 
-#: package/contents/ui/ConfigGeneral.qml:222 package/contents/ui/format.js:74
+#: package/contents/ui/ConfigGeneral.qml:231
+#: package/contents/ui/format.js:74
 msgctxt "a percentage"
 msgid "%1%"
 msgstr "%%1"
 
-#: package/contents/ui/ConfigGeneral.qml:222
+#: package/contents/ui/ConfigGeneral.qml:231
 msgid "Off"
 msgstr "Kapalı"
 
-#: package/contents/ui/ConfigGeneral.qml:231
+#: package/contents/ui/ConfigGeneral.qml:240
 msgid "Accent color:"
 msgstr "Vurgu rengi:"
 
-#: package/contents/ui/ConfigGeneral.qml:233
+#: package/contents/ui/ConfigGeneral.qml:242
 msgid "From the cover art, else the system's"
 msgstr "Kapak resminden, yoksa sistemden"
 
-#: package/contents/ui/ConfigGeneral.qml:240
+#: package/contents/ui/ConfigGeneral.qml:249
 msgid "System accent color"
 msgstr "Sistemin vurgu rengi"
 
-#: package/contents/ui/ConfigGeneral.qml:248
+#: package/contents/ui/ConfigGeneral.qml:257
 msgid "Custom:"
 msgstr "Özel:"
 
-#: package/contents/ui/ConfigGeneral.qml:261
+#: package/contents/ui/ConfigGeneral.qml:270
 msgid "Activity"
 msgstr "Gösterilenler"
 
-#: package/contents/ui/ConfigGeneral.qml:266
+#: package/contents/ui/ConfigGeneral.qml:275
 msgid "Show:"
 msgstr "Göster:"
 
-#: package/contents/ui/ConfigGeneral.qml:267
+#: package/contents/ui/ConfigGeneral.qml:276
 msgid "Music and videos"
 msgstr "Müzik ve videolar"
 
-#: package/contents/ui/ConfigGeneral.qml:272
+#: package/contents/ui/ConfigGeneral.qml:281
 msgid "File copies and other jobs"
 msgstr "Dosya kopyalama ve diğer işler"
 
-#: package/contents/ui/ConfigGeneral.qml:277
+#: package/contents/ui/ConfigGeneral.qml:286
 msgid "Downloads and other app progress"
 msgstr "İndirmeler ve uygulamaların diğer ilerlemeleri"
 
-#: package/contents/ui/ConfigGeneral.qml:282
+#: package/contents/ui/ConfigGeneral.qml:291
 msgid "A glow when a notification pops up"
 msgstr "Bildirim gelince bir parıltı"
 
-#: package/contents/ui/ConfigGeneral.qml:287
+#: package/contents/ui/ConfigGeneral.qml:296
 msgid "A short summary of the notification"
 msgstr "Bildirimin kısa özeti"
 
-#: package/contents/ui/ConfigGeneral.qml:292
+#: package/contents/ui/ConfigGeneral.qml:301
 msgid "Summary stays for:"
 msgstr "Özetin kalma süresi:"
 
-#: package/contents/ui/ConfigGeneral.qml:303
+#: package/contents/ui/ConfigGeneral.qml:312
 msgid "seconds"
 msgstr "saniye"
 
-#: package/contents/ui/ConfigGeneral.qml:327
+#: package/contents/ui/ConfigGeneral.qml:336
 msgid "Stays until it stops"
 msgstr "Durdurulana dek kalır"
 
-#: package/contents/ui/ConfigGeneral.qml:330
+#: package/contents/ui/ConfigGeneral.qml:339
 msgid "Goes after 1 second"
 msgid_plural "Goes after %1 seconds"
 msgstr[0] "%1 saniye sonra gider"
 msgstr[1] "%1 saniye sonra gider"
 
-#: package/contents/ui/ConfigGeneral.qml:332
+#: package/contents/ui/ConfigGeneral.qml:341
 msgid "Goes after 1 minute"
 msgid_plural "Goes after %1 minutes"
 msgstr[0] "%1 dakika sonra gider"
 msgstr[1] "%1 dakika sonra gider"
 
-#: package/contents/ui/ConfigGeneral.qml:335
+#: package/contents/ui/ConfigGeneral.qml:344
 msgid "Paused media:"
 msgstr "Duraklatılan ortam:"
 
-#: package/contents/ui/ConfigGeneral.qml:353
+#: package/contents/ui/ConfigGeneral.qml:362
 msgid "Calendar and mail"
 msgstr "Takvim ve e-posta"
 
-#: package/contents/ui/ConfigGeneral.qml:358
+#: package/contents/ui/ConfigGeneral.qml:367
 msgid "Calendar:"
 msgstr "Takvim:"
 
-#: package/contents/ui/ConfigGeneral.qml:359
+#: package/contents/ui/ConfigGeneral.qml:368
 msgid "Show the next event before it starts"
 msgstr "Sıradaki etkinliği başlamadan önce göster"
 
-#: package/contents/ui/ConfigGeneral.qml:364
+#: package/contents/ui/ConfigGeneral.qml:373
 msgid "Show it:"
 msgstr "Gösterme zamanı:"
 
-#: package/contents/ui/ConfigGeneral.qml:375
+#: package/contents/ui/ConfigGeneral.qml:384
 msgid "minutes before"
 msgstr "dakika önce"
 
-#: package/contents/ui/ConfigGeneral.qml:386
+#: package/contents/ui/ConfigGeneral.qml:395
 msgid "Events come from the calendars of KDE's PIM apps: add your Google or other account in Merkuro Calendar or KOrganizer, then tick the calendars on the Calendars page here. The wisp never signs in to Google itself."
 msgstr "Etkinlikler KDE'nin kişisel bilgi yönetimi (PIM) uygulamalarındaki takvimlerden gelir: Google hesabınızı veya başka bir hesabı Merkuro Takvim'de ya da KOrganizer'da ekleyin, sonra buradaki Takvimler sayfasında takvimleri işaretleyin. Wisp'in kendisi Google'da hiçbir zaman oturum açmaz."
 
-#: package/contents/ui/ConfigGeneral.qml:387
+#: package/contents/ui/ConfigGeneral.qml:396
 msgid "Needs Plasma's calendar add-on for KDE's PIM apps (the kdepim-addons package) and an account in Merkuro Calendar or KOrganizer."
 msgstr "Plasma'nın, KDE'nin kişisel bilgi yönetimi (PIM) uygulamaları için olan takvim eklentisi (kdepim-addons paketi) ve Merkuro Takvim'de ya da KOrganizer'da bir hesap gerekir."
 
-#: package/contents/ui/ConfigGeneral.qml:392
+#: package/contents/ui/ConfigGeneral.qml:401
 msgid "Mail:"
 msgstr "E-posta:"
 
-#: package/contents/ui/ConfigGeneral.qml:394
+#: package/contents/ui/ConfigGeneral.qml:403
 msgid "Show new mail with its sender and subject"
 msgstr "Yeni e-postaları gönderen ve konu bilgisiyle göster"
 
-#: package/contents/ui/ConfigGeneral.qml:403
+#: package/contents/ui/ConfigGeneral.qml:412
 msgid "Works with the new-mail notifications of KMail, Thunderbird and other mail apps, and of Gmail open in a browser tab with its notifications on."
 msgstr "KMail, Thunderbird ve diğer e-posta uygulamalarının yeni e-posta bildirimleriyle, bir de bildirimleri açık olarak tarayıcı sekmesinde duran Gmail'in bildirimleriyle çalışır."
 
-#: package/contents/ui/ConfigGeneral.qml:411
+#: package/contents/ui/ConfigGeneral.qml:420
 msgid "For a click on a KMail notice to open that mail, turn on \"Show Action Buttons\" in KMail: Settings → Configure KMail → Accounts → Receiving → Other Actions…. Until then a click only brings KMail forward."
 msgstr "KMail bildirimine tıklayınca o e-postanın açılması için KMail'de \"Eylem düğmelerini göster\" seçeneğini açın: Ayarlar → KMail Uygulamasını Yapılandır → Hesaplar → Alım → Diğer Eylemler…. O zamana dek tıklama yalnızca KMail'i öne getirir."
 
-#: package/contents/ui/ConfigGeneral.qml:414
+#: package/contents/ui/ConfigGeneral.qml:423
 msgid "Check Again"
 msgstr "Yeniden Denetle"
 
-#: package/contents/ui/ConfigGeneral.qml:428
+#: package/contents/ui/ConfigGeneral.qml:437
 msgid "Changes show on the wisp as soon as you press Apply. Right-click the wisp to open these settings again."
 msgstr "Değişiklikler, Uygula'ya bastığınız anda Wisp'te görünür. Bu ayarları yeniden açmak için Wisp'e sağ tıklayın."
 
@@ -359,27 +364,27 @@ msgctxt "@action:button a job"
 msgid "Cancel"
 msgstr "İptal"
 
-#: package/contents/ui/JobSource.qml:108
+#: package/contents/ui/JobSource.qml:121
 msgctxt "a job"
 msgid "Done"
 msgstr "Bitti"
 
-#: package/contents/ui/JobSource.qml:109
+#: package/contents/ui/JobSource.qml:122
 msgctxt "a job"
 msgid "Failed"
 msgstr "Başarısız"
 
-#: package/contents/ui/JobSource.qml:110
+#: package/contents/ui/JobSource.qml:123
 msgctxt "a job with no name"
 msgid "Working"
 msgstr "Çalışıyor"
 
-#: package/contents/ui/JobSource.qml:120
+#: package/contents/ui/JobSource.qml:133
 msgctxt "amount done, total amount"
 msgid "%1 of %2"
 msgstr "%1 / %2"
 
-#: package/contents/ui/JobSource.qml:122
+#: package/contents/ui/JobSource.qml:135
 msgctxt "amount per second"
 msgid "%1/s"
 msgstr "%1/sn"
@@ -394,11 +399,18 @@ msgctxt "@action:button media"
 msgid "Next track"
 msgstr "Sonraki parça"
 
-#: package/contents/ui/NotificationCompact.qml:28
+#: package/contents/ui/NotificationCompact.qml:30
 msgid "New mail"
 msgstr "Yeni e-posta"
 
-#: package/contents/ui/NotificationCompact.qml:34
+#: package/contents/ui/NotificationCompact.qml:36
+msgctxt "notifications missed since the last look"
+msgid "%1 new"
+msgid_plural "%1 new"
+msgstr[0] "%1 yeni"
+msgstr[1] "%1 yeni"
+
+#: package/contents/ui/NotificationCompact.qml:39
 msgctxt "new mails since one was last opened"
 msgid "%1 new"
 msgid_plural "%1 new"

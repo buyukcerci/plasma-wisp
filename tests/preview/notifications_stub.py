@@ -86,9 +86,12 @@ class Store(QObject):
 
     rowsChanged = Signal()
     settingsChanged = Signal()
+    lastReadChanged = Signal()
 
     def __init__(self):
         super().__init__()
+        # When Plasma's notification history was last looked at.
+        self.last_read = QDateTime.currentDateTime()
         # Plasma's setting "Show low priority notifications", on by default.
         self.low_priority_popups = True
         self.rows = []
@@ -131,6 +134,11 @@ class Store(QObject):
     def expire(self, row):
         """The popup is gone; Plasma keeps the notification in its history."""
         self.update(row, expired=True)
+
+    def read_history(self):
+        """Plasma's notification history was opened and closed again."""
+        self.last_read = QDateTime.currentDateTime()
+        self.lastReadChanged.emit()
 
     def _row(self, kind, **values):
         row = {
@@ -220,6 +228,9 @@ class Notifications(QAbstractListModel):
     QEnum(InvokeBehavior)
 
     settingsChanged = Signal()
+    lastReadChanged = Signal()
+    # One for all models, as in Plasma.
+    lastRead = Property(QDateTime, lambda self: store.last_read, notify=lastReadChanged)
 
     NAMES = {
         Roles.IdRole: "notificationId", Roles.SummaryRole: "summary",
@@ -241,6 +252,7 @@ class Notifications(QAbstractListModel):
         # control is back in the event loop.
         self.filled = False
         store.rowsChanged.connect(self.refilter)
+        store.lastReadChanged.connect(self.lastReadChanged)
         QTimer.singleShot(0, self.fill)
 
     def fill(self):

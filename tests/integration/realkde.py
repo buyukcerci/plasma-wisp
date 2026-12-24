@@ -221,6 +221,7 @@ def main():
                        ("mediaActive", False), ("title", ""), ("artUrl", ""), ("playerName", ""),
                        ("accent", ""), ("windowRects", "[]"), ("showingDesktop", False), ("covers", "[]"),
                        ("command", ""), ("titles", "[]"), ("serverRuns", False), ("notice", ""), ("newMail", 0),
+                       ("missed", 0), ("lineMark", ""), ("lineShare", 0.0),
                        ("activities", "[]"), ("frames", 0),
                        ("pictureDir", str(work)), ("grabProbe", ""), ("grabProbeDone", False)):
         bridge.insert(key, value)
@@ -295,7 +296,7 @@ def main():
         width, height = value("inputWidth"), value("wispHeight")
         if width == 0 and height == 2 and image.pixelColor(cx, 0).alpha() > 0:
             return "tucked"
-        if width > 100 and height > 2 and image.pixelColor(cx, 12).alpha() > 200:
+        if width > 100 and height == 2 and image.pixelColor(cx, 0).alpha() > 0:
             return "line"
         return f"neither (tucked {value('tucked')}, height {height}, input width {width})"
 
@@ -441,10 +442,18 @@ def main():
     host("popups-time-out")
     host("click-notice")
     check(apps.hears("invoked 1"), "clicked after its popup is gone: shows that mail")
+    check(wait_for(lambda: value("missed") == 0), f"and is no longer missed ({value('missed')})")
     apps.tell("notify", "Brave", "Mehmet Kaya", "Lunch?", ["default", "Open"],
               {"desktop-entry": "brave-browser", "x-kde-origin-name": "mail.google.com"})
     check(wait_for(lambda: value("notice") == "mail|Mehmet Kaya|Mehmet Kaya"),
           f"Gmail in a browser tab: mail ({value('notice')!r})")
+    check(wait_for(lambda: value("missed") == 1), f"nobody looked: missed ({value('missed')})")
+    host("read-history")
+    check(wait_for(lambda: value("missed") == 0), f"Plasma's history was read: not missed ({value('missed')})")
+    apps.tell("notify", "Test", "Closed in its popup", "", [], {})
+    check(wait_for(lambda: value("missed") == 1), f"another one: missed ({value('missed')})")
+    host("close-popup")
+    check(wait_for(lambda: value("missed") == 0), f"closed in its popup: not missed ({value('missed')})")
     # One that leaves right after its first word only came to say that, as a
     # script would, and its progress stays for a while. Not this one.
     wait(2500)
@@ -469,6 +478,18 @@ def main():
     kwin.on("Browser", "w.setMaximize(true, true);")
     check(wait_for(lambda: looks() == "tucked"), f"a maximized window: tucked ({looks()}; {windows_seen()})", "max")
     shot("05-tucked")
+    # What the line tells there: how far a download is, and that a copy ended.
+    apps.tell("progress", "firefox", 0.4, True)
+    check(wait_for(lambda: value("tucked") and value("lineMark") == "progress" and abs(value("lineShare") - 0.4) < 0.01
+                   and value("wispHeight") == 2, 8000),
+          f"tucked, a download: the line fills to 40% ({value('lineMark')}, {value('lineShare')})")
+    wait(500)
+    shot("05-tucked-download")
+    apps.tell("progress", "firefox", 1.0, True)
+    apps.tell("progress", "firefox", 0, False)
+    check(wait_for(lambda: value("tucked") and value("lineMark") == "done" and value("activities") == "[]", 12000),
+          f"it is done: the line says so until someone looks ({value('lineMark')}, {value('activities')})")
+    shot("05-tucked-done")
     kwin.on("Browser", "w.minimized = true;")
     check(wait_for(lambda: looks() == "line"), f"minimized: the line ({looks()}; {windows_seen()})", "min")
     kwin.on("Browser", "w.minimized = false;")

@@ -49,8 +49,8 @@ The wisp floats at the top center of the screen, never takes keyboard
 focus, and only its own shape takes clicks: anywhere else they go to the
 windows below.
 
-- **Idle:** a thin, glowing line in the system accent color that widens a
-  little on hover. Nothing animates.
+- **Idle:** a thin, glowing line in the system accent color, flat at the
+  screen edge, that widens a little on hover. Nothing animates.
 - **Music (MPRIS):** when a player plays or is paused, the line grows into a
   capsule with the cover, the title, a small bar meter and play/pause.
   Hovering expands it with the artist, the player, the track's progress and
@@ -103,14 +103,14 @@ windows below.
 
 - **Over windows:** when a window reaches under the wisp, such as a
   maximized browser or terminal with its tabs along the top, the wisp steps
-  aside: it becomes a slim line flat against the screen edge that every
-  click goes through, so the tabs under it can be clicked. Music and jobs
-  stay the line too, still lit. It comes out as the capsule for a few
-  seconds when something happens (a new track, play or pause, a job that
-  starts or ends, a calendar event that comes up or starts, a notification's
-  summary), and hovering it then keeps it out. A keyboard shortcut brings it
-  out at any time and puts it back (**Configure Plasma Wisp… > Keyboard
-  Shortcuts**). It can instead make room for itself as a panel does, or stay
+  aside: it stays the slim line at the screen edge, which every click goes
+  through, so the tabs under it can be clicked. With music and jobs it stays
+  the line too, which then [tells how they stand](#what-the-line-tells). It
+  comes out as the capsule for a few seconds when something happens (a new
+  track, play or pause, a job that starts or ends, a calendar event that
+  comes up or starts, a notification's summary), and hovering it then keeps
+  it out. A keyboard shortcut brings it out at any time and puts it back
+  (**Configure Plasma Wisp… > Keyboard Shortcuts**). It can instead make room for itself as a panel does, or stay
   over the windows. Windows on other screens, desktops or activities,
   minimized ones and ones lower down don't count.
 
@@ -134,6 +134,30 @@ that widget removed, the wisp shows neither.
   `docs/mockup/index.html` in a browser.
 - [docs/performance.md](docs/performance.md): what the wisp costs in each
   state, and how to measure it in your own session.
+
+### What the line tells
+
+While the wisp is the line, the line itself shows what goes on and what you
+missed. None of it moves for longer than 0.3 seconds at a time.
+
+| The line | Means |
+| --- | --- |
+| Fills from the left, with a bright head | A copy, a download or another job, as far as it has come (several: their average). Dimmer while paused. Without a known percentage only the head and a faint track show. |
+| An orange bar that shortens from both sides | A calendar event is coming up; it is full when the event first shows (10 minutes before, by default) and shorter each minute. |
+| Two short parts with a gap | Music is paused. It goes back to the usual line after the time set for paused media. |
+| A full green bar | A job is done. |
+| A red bar that breaks off | A job failed, about where it breaks off. |
+| Dots at its end | Notifications you missed: one each up to three, with more the last dot is longer. Never whose they are. |
+
+The first three show under a window; on the free desktop the capsule is out
+then. The green or red bar and the dots stay, on the desktop too, until you
+look: hover the capsule while it shows them, hover the line later, or press
+the wisp's keyboard shortcut. That brings out the newest notification with
+how many there were, then the job. Dots also go when you close a notification
+or its popup in Plasma, or have looked through Plasma's notification history.
+They need the notification summary to be on. When several apply, a running
+job shows first, then a failed one, a meeting, a finished job and paused
+music.
 
 ## Building and trying it
 
@@ -219,12 +243,12 @@ need to restart the shell.
 | Setting | Default | What it does |
 | --- | --- | --- |
 | Position | Top center | Top center, top left, top right or bottom center. At the bottom the capsule grows upward. |
-| Distance from the edge | 10 px | How far the wisp sits from the screen edge. |
+| Capsule's distance from the edge | 10 px | How far the capsule sits from the screen edge. The line always lies flat at the edge. |
 | Over windows | Step aside | When a window's tabs or title bar lie under the wisp: **Step aside** (a slim line that clicks go through, coming out briefly when something happens or on its keyboard shortcut), **Make room** (maximized windows start below the capsule, as with a panel; at the top or bottom center only, in a corner it steps aside), or **Stay on top** (covers them, as before). |
 | Full screen | On | Fades the wisp out, and lets every click through, while a full-screen window (a video, a game) is active on its screen. |
 | Capsule size | 100 % | Scales the capsule and everything in it, 50 % to 200 %. |
-| Line length, thickness | 160 px, 4 px | The idle line's size on screen, whatever the capsule size. |
-| When idle | Line shown | Hide the line: nothing shows until something happens, and the top of the screen takes no clicks. A notification shows the line for the length of its glow, or its summary while that shows. |
+| Line length, thickness | 160 px, 2 px | The line's size on screen, whatever the capsule size. With a window under it, it is 2 px thick at most. |
+| When idle | Line shown | Hide the line: nothing shows until something happens, and the top of the screen takes no clicks. A notification shows the line for the length of its glow, or its summary while that shows. [What you missed](#what-the-line-tells) brings the line back until you look. |
 | Theme | Automatic | Light or dark. Automatic follows the Plasma color scheme (as the Plasma style shows it, so the wisp matches the panel) and switches when the scheme does. |
 | Glow | 100 % | How strong the glows are, from off to 150 %. |
 | Accent color | From the cover art | The cover art's color (else the system accent), always the system accent, or a color of your own. |

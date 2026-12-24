@@ -31,8 +31,16 @@ QtObject {
     // desktopEntry, summary and body, the last two as plain text on one
     // line; and kind: "mail" for new mail (with sender, subject and count,
     // see Format.classified()), "event" for a calendar reminder, else "".
-    // originName is the site a browser shows a notification for.
+    // originName is the site a browser shows a notification for; time is when
+    // it came (ms since the epoch).
     signal arrived(var notice)
+
+    // Someone has dealt with notifications outside the wisp: the one with this
+    // id was closed (its popup was clicked or closed, or its app took it
+    // back), or Plasma's notification history was looked at, which counts for
+    // all that came before then.
+    signal closed(var id)
+    signal historyRead(real time)
 
     // Notifications older than this when they show up in the model are not
     // new: they were already there when the model was made.
@@ -62,6 +70,7 @@ QtObject {
         const rawBody = String(value(NotificationManager.Notifications.BodyRole) || "");
         return Format.classified({
             id: value(NotificationManager.Notifications.IdRole),
+            time: new Date(value(NotificationManager.Notifications.CreatedRole) || Date.now()).getTime(),
             appName: String(value(NotificationManager.Notifications.ApplicationNameRole) || ""),
             iconName: String(value(NotificationManager.Notifications.IconNameRole)
                              || value(NotificationManager.Notifications.ApplicationIconNameRole) || ""),
@@ -107,12 +116,23 @@ QtObject {
         return false;
     }
 
-    // All that Plasma keeps, for activate(): the popups' own model drops the
-    // ones whose popup timed out. It stands by, since a new model fills only
+    // All that Plasma keeps, for activate(), closed() and historyRead(): the
+    // popups' own model drops the ones whose popup timed out. It stands by, since a new model fills only
     // some time after it is made.
     property Instantiator everything: Instantiator {
         active: pulse.model.active
         delegate: NotificationManager.Notifications {
+            id: kept
+
+            // Shared by all of Plasma's notification models: the
+            // Notifications widget sets it as its history closes.
+            onLastReadChanged: pulse.historyRead(new Date(kept.lastRead).getTime())
+            onRowsAboutToBeRemoved: (parent, first, last) => {
+                for (let row = first; row <= last; ++row) {
+                    pulse.closed(kept.data(kept.index(row, 0), NotificationManager.Notifications.IdRole));
+                }
+            }
+
             showJobs: false
             showExpired: true
             showDismissed: true

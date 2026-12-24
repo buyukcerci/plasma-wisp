@@ -18,7 +18,7 @@
       <max>3</max>
     </entry>
     <entry name="edgeOffset" type="Int">
-      <label>Distance from the screen edge, in pixels</label>
+      <label>The capsule's distance from the screen edge, in pixels (the line lies at the edge)</label>
       <default>10</default>
       <min>0</min>
       <max>300</max>
@@ -36,8 +36,8 @@
       <max>600</max>
     </entry>
     <entry name="lineThickness" type="Int">
-      <label>Thickness of the idle line, in pixels</label>
-      <default>4</default>
+      <label>Thickness of the idle line, in pixels (at most 2 while a window is under it)</label>
+      <default>2</default>
       <min>1</min>
       <max>16</max>
     </entry>

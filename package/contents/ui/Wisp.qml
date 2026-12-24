@@ -14,7 +14,8 @@ import "format.js" as Format
 /*
  * The wisp itself (see docs/mockup).
  *
- * - Idle: a thin, softly glowing line of light that widens a little on hover.
+ * - Idle: a thin, softly glowing line of light, flat at the screen edge, that
+ *   widens a little on hover.
  * - Music: the line grows into a capsule of glass lit by the line itself,
  *   which stays as a bright seam along the capsule's edge by the screen
  *   edge; it shows the title and play/pause. Hovering it expands the
@@ -58,6 +59,11 @@ import "format.js" as Format
  * Tucked (a window lies under it, such as a browser's tabs): it stays the
  * line, even with music or jobs, and the line takes no clicks, so they reach
  * the window. A notification's summary still shows for its few seconds.
+ *
+ * The line itself tells what goes on or was missed (lineMark, LineStates): how
+ * far a job has come, how soon a meeting starts, that music is paused, how a
+ * job ended, and how many notifications came, the last two until someone
+ * looks.
  */
 Item {
     id: wisp
@@ -85,10 +91,12 @@ Item {
     // Out of the way of a window under it: the line only, taking no clicks.
     property bool tucked: false
 
+    // One pixel on screen, in the wisp's own units.
+    property real linePixel: 1
     // The idle line's length and thickness. Hovering widens it a little.
     property real lineLength: 160
     readonly property real hoveredLineLength: Math.round(lineLength * 1.375)
-    property real lineThickness: 4
+    property real lineThickness: 2
     // Show nothing while idle: no line, until something happens.
     property bool idleLineHidden: false
     // How strong the glows are: 0 (off) to 1.5; 1 is the usual.
@@ -97,6 +105,7 @@ Item {
     // What is playing, filled in from MPRIS by WispController.
     property bool mediaActive: false
     property bool mediaPlaying: false
+    property bool mediaPaused: false
     property string mediaTitle
     property string mediaArtist
     property string mediaPlayerName
@@ -115,6 +124,15 @@ Item {
     property var calendarEvent: null
     property var calendarNext: null
     property real calendarNow: Date.now()
+    // How long before it starts an event comes up, in minutes.
+    property int calendarLead: 10
+
+    // What nobody has looked at yet: how many notifications, and how the last
+    // job ended ("done", "failed" or "") and how far it got, in percent, or
+    // -1 when unknown.
+    property int missed: 0
+    property string endedJob: ""
+    property real endedJobPercent: -1
 
     // The notification summary showing, from NotificationPulse, or null; and
     // for how long one shows, in milliseconds.
@@ -147,10 +165,44 @@ Item {
 
     // Whether the idle line shows, and whether the wisp takes the pointer at
     // all: a hidden line takes no clicks, so they go to the windows below.
-    // A notification still shows the line for the length of its glow, and
-    // music or jobs while tucked. Tucked, the line takes no clicks.
-    readonly property bool lineShown: !idleLineHidden || pulseAnimation.running || (tucked && active)
-    readonly property bool takesInput: capsuleShown || (!idleLineHidden && !tucked)
+    // A notification still shows the line for the length of its glow, music
+    // or jobs while tucked, and whatever waits to be looked at until it has
+    // been. Tucked, the line takes no clicks.
+    readonly property bool waiting: missed > 0 || endedJob.length > 0
+    readonly property bool lineShown: !idleLineHidden || pulseAnimation.running || (tucked && active) || waiting
+    readonly property bool takesInput: capsuleShown || (!tucked && (!idleLineHidden || waiting))
+
+    // What the line tells besides that the wisp is there (see LineStates), or
+    // "". Of several, the one that is still going on or went wrong comes
+    // first; the dots for notifications can sit beside any of them.
+    readonly property string lineMark: {
+        if (activities.some(item => !item.ended)) {
+            return "progress";
+        }
+        if (endedJob === "failed") {
+            return "failed";
+        }
+        if (eventActive) {
+            return "meeting";
+        }
+        if (endedJob === "done") {
+            return "done";
+        }
+        return mediaActive && mediaPaused ? "paused" : "";
+    }
+    // How much of the line that takes, 0 to 1, or below 0 when unknown. The
+    // time to a meeting goes by whole minutes, and never quite to nothing.
+    readonly property real lineShare: {
+        switch (lineMark) {
+        case "progress":
+            return progress;
+        case "failed":
+            return endedJobPercent < 0 ? -1 : endedJobPercent / 100;
+        case "meeting":
+            return Math.max(0.1, Math.min(1, Events.minutesUntil(calendarEvent, calendarNow) / Math.max(1, calendarLead)));
+        }
+        return -1;
+    }
 
     readonly property bool hovered: hoverHandler.hovered
     readonly property bool expanded: hovered && active && !noticeShown && !tucked
@@ -196,15 +248,19 @@ Item {
 
     // Shows a notification's summary for noticeDuration, in place of the
     // one showing, if any. Not while the open capsule is under the pointer.
-    function showNotice(newNotice: var): void {
+    // Whether it does.
+    function showNotice(newNotice: var): bool {
         if (expanded) {
-            return;
+            return false;
         }
         notice = newNotice;
         if (!hovered) {
             noticeTimer.interval = noticeDuration;
             noticeTimer.restart();
+        } else {
+            noticeTimer.stop();
         }
+        return true;
     }
 
     function hideNotice(): void {
@@ -338,8 +394,14 @@ Item {
     // A wide, soft halo of the accent color behind the wisp. Behind the line
     // it fades out at both ends; behind the capsule it stays brightest in the
     // middle, under the seam, and glows faintly all round, so the capsule
-    // floats in the same light as the line.
+    // floats in the same light as the line. Behind a bar (LineStates) it is
+    // faint, so the bar stays crisp.
     Rectangle {
+        id: backlight
+
+        readonly property bool behindMark: !wisp.capsuleShown && wisp.lineMark.length > 0
+        readonly property color light: behindMark ? lineStates.barTone.glow : wisp.tone.glow
+
         anchors.centerIn: shape
         width: shape.width + 10 * wisp.morph
         height: shape.height + 8 + 4 * wisp.morph
@@ -348,16 +410,19 @@ Item {
             if (wisp.capsuleShown) {
                 return Math.min(1, wisp.tone.capsuleHalo * wisp.glow);
             }
+            if (behindMark) {
+                return Math.min(1, (wisp.lineMark === "paused" ? 0.12 : 0.14) * wisp.glow);
+            }
             return wisp.lineShown ? Math.min(1, (wisp.hovered ? wisp.tone.haloHover : wisp.tone.halo) * wisp.glow) : 0;
         }
         visible: opacity > 0
 
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: Qt.alpha(wisp.tone.glow, 0.3 * wisp.morph) }
-            GradientStop { position: 0.3; color: wisp.tone.glow }
-            GradientStop { position: 0.7; color: wisp.tone.glow }
-            GradientStop { position: 1.0; color: Qt.alpha(wisp.tone.glow, 0.3 * wisp.morph) }
+            GradientStop { position: 0.0; color: Qt.alpha(backlight.light, 0.3 * wisp.morph) }
+            GradientStop { position: 0.3; color: backlight.light }
+            GradientStop { position: 0.7; color: backlight.light }
+            GradientStop { position: 1.0; color: Qt.alpha(backlight.light, 0.3 * wisp.morph) }
         }
 
         layer.enabled: true
@@ -429,7 +494,8 @@ Item {
     // with a tight glow of its own (its shades and brightness by the mode). Idle, it is the whole wisp. When the wisp turns
     // into a capsule it stays, narrowing and thinning into the bright seam on
     // the capsule's edge by the screen edge, so the capsule reads as the line
-    // grown, and widens back into the line when the capsule goes.
+    // grown, and widens back into the line when the capsule goes. While the
+    // line tells something else (LineStates), that shows in its place.
     Rectangle {
         id: line
 
@@ -447,7 +513,7 @@ Item {
                 // Dimmer while a job's trail runs along the same edge.
                 return wisp.jobsActive && !wisp.noticeShown ? 0.5 : 1;
             }
-            return wisp.lineShown ? (wisp.hovered ? wisp.tone.lineHoverOpacity : wisp.tone.lineOpacity) : 0;
+            return wisp.lineShown && wisp.lineMark.length === 0 ? (wisp.hovered ? wisp.tone.lineHoverOpacity : wisp.tone.lineOpacity) : 0;
         }
         visible: opacity > 0
 
@@ -471,6 +537,31 @@ Item {
             shadowVerticalOffset: 0
             blurMax: 16
         }
+
+        Behavior on opacity {
+            NumberAnimation { duration: 300 }
+        }
+    }
+
+    // What the line tells, where the line is.
+    LineStates {
+        id: lineStates
+
+        x: shape.x
+        y: line.y
+        width: shape.width
+        height: line.height
+        tone: wisp.tone
+        mark: wisp.lineMark
+        share: wisp.lineShare
+        halted: wisp.allPaused
+        unread: wisp.missed
+        glow: wisp.glow
+        pixel: wisp.linePixel
+        growUp: wisp.growUp
+        dotsLeft: wisp.alignment === Qt.AlignRight
+        opacity: wisp.capsuleShown || !wisp.lineShown ? 0 : 1
+        visible: opacity > 0
 
         Behavior on opacity {
             NumberAnimation { duration: 300 }

@@ -7,7 +7,10 @@ What the wisp costs, and how to measure it on a real Plasma session.
 | State | Redraws | Notes |
 |---|---|---|
 | Idle line | none | The glows are static layers; nothing runs. |
-| Tucked under a window | none, or one each time a job tells of its progress | The slim line, also while music plays. |
+| Tucked under a window | none | The slim line, also while music plays or is paused. |
+| Tucked, a job's progress changes | for 0.3 s after each change | The line fills to the new length. |
+| Tucked, a meeting comes up | for 0.3 s once a minute | The line gets shorter. |
+| Dots for missed notifications, a finished or failed job | for 0.3 s as they come and go | They stay without moving. |
 | Music paused or stopped | none | |
 | Music playing, capsule | 30 a second | The bar meter steps 30 times a second (`EqBars.qml`), whatever the screen's refresh rate. |
 | Music playing, expanded | 30 a second | The same meter, and the track position once a second. |

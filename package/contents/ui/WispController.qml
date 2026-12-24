@@ -38,6 +38,12 @@ import "format.js" as Format
  * can instead make room, as a panel does, or stay over the windows as it did
  * before (underWindow).
  *
+ * What came and went without anyone looking stays on the line until someone
+ * does: a dot for each notification, and how the last job ended. Looking is
+ * hovering it while it shows, or asking for it later, with the shortcut or by
+ * hovering the line (look()). A notification that was read in Plasma itself
+ * is not missed either.
+ *
  * The settings (package/contents/config/main.xml) come in as the properties
  * below; the defaults are the same as the settings' own. Each change takes
  * effect right away.
@@ -51,10 +57,10 @@ QtObject {
 
     // Placement and size.
     property int position: WispWindow.TopCenter
-    property int edgeOffset: 10 // pixels
+    property int edgeOffset: 10 // pixels, the capsule's; the line lies at the edge
     property int sizePercent: 100
     property int lineLength: 160 // pixels on screen
-    property int lineThickness: 4 // pixels on screen
+    property int lineThickness: 2 // pixels on screen, at most 2 while tucked
     property bool hideIdleLine: false
     property bool hideOnFullScreen: true
     // When a window lies under the wisp: 0 step aside, 1 make room (only at
@@ -101,12 +107,67 @@ QtObject {
     // The wisp was right-clicked: open the settings.
     signal configureRequested()
 
-    // Brings the tucked wisp out for a few seconds; again puts it back.
+    // Brings the tucked wisp out for a few seconds, with what was missed; again
+    // puts it back.
     function peek(): void {
         if (peekTimer.running) {
             peekTimer.stop();
+            if (window.wisp.notice?.missed) {
+                window.wisp.hideNotice();
+            }
+        } else if (look()) {
+            // First the notifications, then what else there is.
+            const more = looking || activities.length > 0 || mediaShown || calendar.event !== null;
+            peekTimer.interval = window.wisp.noticeShown ? window.wisp.noticeDuration + (more ? 4000 : 0) : 4000;
+            peekTimer.restart();
         } else {
             showBriefly();
+        }
+    }
+
+    // The notifications nobody has looked at yet, oldest first.
+    property var missed: []
+    // The last job that ended without anyone looking (what noteEnds() keeps of
+    // it), or null. A failed one is not replaced by one that went well.
+    property var endedJob: null
+    // Someone asked for what was missed, and the ended job shows again; and it
+    // did come to show.
+    property bool looking: false
+    property bool endedJobSeen: false
+
+    // Shows what was missed, if anything: the newest notification with how
+    // many there are, and the ended job after it. Whether there was any.
+    function look(): bool {
+        const count = missed.length;
+        const noticed = count > 0 && window.wisp.showNotice(Object.assign({}, missed[count - 1], { missed: count }));
+        if (noticed) {
+            missed = [];
+        }
+        if (endedJob && !looking) {
+            endedJobSeen = false;
+            looking = true;
+        }
+        return noticed || looking;
+    }
+
+    function forgetNotice(id: var): void {
+        if (missed.some(notice => notice.id === id)) {
+            missed = missed.filter(notice => notice.id !== id);
+        }
+    }
+
+    // The pointer is on it: what shows has been seen.
+    function noteSeen(): void {
+        const wisp = window.wisp;
+        if (!wisp.hovered) {
+            return;
+        }
+        if (wisp.noticeShown) {
+            forgetNotice(wisp.notice.id);
+        } else if (!wisp.capsuleShown) {
+            look();
+        } else if (!looking && endedJob && currentJobs.some(item => item.key === endedJob.key)) {
+            endedJob = null;
         }
     }
 
@@ -126,17 +187,40 @@ QtObject {
     // Out for a while though a window lies under it, or held out by the
     // pointer.
     readonly property bool peeking: peekTimer.running || window.wisp.hovered
+    onPeekingChanged: {
+        if (!peeking && looking) {
+            looking = false;
+            if (endedJobSeen) {
+                endedJob = null;
+            }
+        }
+    }
+    readonly property bool endedJobShows: looking && !tucked && !window.wisp.noticeShown
+    onEndedJobShowsChanged: {
+        if (endedJobShows) {
+            endedJobSeen = true;
+        }
+    }
     readonly property bool tucked: stepsAside && fullScreenWatch.covered && !peeking
 
     property Timer peekTimer: Timer {}
 
-    // Once the pointer leaves the wisp it has brought out, it goes back soon.
+    // Once the pointer leaves the wisp it has brought out, it goes back soon:
+    // the ended job after the notifications, whose summary stays for two
+    // seconds more.
     property Connections hoverConnections: Connections {
         target: controller.window.wisp
         function onHoveredChanged(): void {
-            if (!controller.window.wisp.hovered && controller.stepsAside && controller.fullScreenWatch.covered) {
-                controller.peekTimer.interval = 1500;
+            if (controller.window.wisp.hovered) {
+                controller.noteSeen();
+            } else if (controller.looking || (controller.stepsAside && controller.fullScreenWatch.covered)) {
+                controller.peekTimer.interval = controller.looking && controller.window.wisp.noticeShown ? 4500 : 1500;
                 controller.peekTimer.restart();
+            }
+        }
+        function onNoticeChanged(): void {
+            if (controller.window.wisp.notice) {
+                Qt.callLater(controller.noteSeen);
             }
         }
     }
@@ -157,7 +241,7 @@ QtObject {
     }
     // The jobs, and which of them have ended: that is news too, and leaves
     // the list itself as it was.
-    readonly property string jobNews: activities.map(item =>
+    readonly property string jobNews: currentJobs.map(item =>
         `${item.key} ${item.status === "done" || item.status === "failed" ? "ended" : "started"}`).join("\n")
     property var knownJobNews: []
     onJobNewsChanged: {
@@ -165,7 +249,47 @@ QtObject {
         if (news.some(entry => !knownJobNews.includes(entry))) {
             showBriefly();
         }
+        const ends = news.filter(entry => entry.endsWith(" ended") && !knownJobNews.includes(entry));
+        if (ends.length > 0) {
+            newEnds = newEnds.concat(ends.map(entry => entry.slice(0, -" ended".length)));
+            Qt.callLater(noteEnds);
+        }
         knownJobNews = news;
+    }
+    // The keys of jobs that have just ended. Taken down once all of the job
+    // tells that it has.
+    property var newEnds: []
+    function noteEnds(): void {
+        for (const job of currentJobs.filter(item => item.ended && newEnds.includes(item.key))) {
+            if (job.status === "failed" || endedJob?.status !== "failed") {
+                endedJob = {
+                    key: job.key, status: job.status, iconName: job.iconName, title: job.title, detail: job.detail,
+                    percent: job.percent, owner: job.owner, desktopEntry: job.desktopEntry, place: job.place,
+                };
+            }
+        }
+        newEnds = [];
+        noteSeen();
+    }
+    onShowJobsChanged: forgetEndedJob("job:", showJobs)
+    onShowDownloadsChanged: forgetEndedJob("app:", showDownloads)
+    function forgetEndedJob(kind: string, shown: bool): void {
+        if (!shown && endedJob?.key.startsWith(kind)) {
+            endedJob = null;
+        }
+    }
+    // It, for the capsule to show again.
+    property ActivityItem endedItem: ActivityItem {
+        key: controller.endedJob?.key ?? ""
+        status: controller.endedJob?.status ?? "gone"
+        iconName: controller.endedJob?.iconName ?? "folder"
+        title: controller.endedJob?.title ?? ""
+        detail: controller.endedJob?.detail ?? ""
+        percent: controller.endedJob?.percent ?? -1
+        owner: controller.endedJob?.owner ?? ""
+        desktopEntry: controller.endedJob?.desktopEntry ?? ""
+        place: controller.endedJob?.place ?? ""
+        onActivateRequested: controller.jobs.open(place, desktopEntry, owner)
     }
 
     readonly property real sizeScale: Math.max(0.5, Math.min(2, sizePercent / 100))
@@ -247,12 +371,15 @@ QtObject {
     // All jobs, newest first. An app that has its own row for a job
     // (a browser with Plasma's extension, for a download) often puts the same
     // progress on its task manager button; one row is enough.
-    readonly property var activities: {
+    readonly property var currentJobs: {
         const own = showJobs ? jobs.items : [];
         const apps = own.map(item => item.desktopEntry).filter(entry => entry.length > 0);
         return own.concat(showDownloads ? appProgress.items.filter(item => !apps.includes(item.desktopEntry)) : [])
             .sort((a, b) => b.since - a.since);
     }
+    // What the wisp shows: those, and last the ended job someone asked for.
+    readonly property var activities: looking && endedJob && !currentJobs.some(item => item.key === endedJob.key)
+        ? currentJobs.concat([endedItem]) : currentJobs
 
     property NotificationPulse notificationPulse: NotificationPulse {
         enabled: controller.notificationGlow || controller.notificationSummary
@@ -271,7 +398,15 @@ QtObject {
                 controller.window.wisp.pulse();
             }
             if (controller.notificationSummary) {
+                // Missed, unless someone looks (noteSeen()).
+                controller.missed = controller.missed.concat([notice]).slice(-99);
                 controller.window.wisp.showNotice(notice);
+            }
+        }
+        onClosed: id => controller.forgetNotice(id)
+        onHistoryRead: time => {
+            if (controller.missed.length > 0) {
+                controller.missed = controller.missed.filter(notice => notice.time > time);
             }
         }
     }
@@ -325,6 +460,7 @@ QtObject {
 
     onNotificationSummaryChanged: {
         if (!notificationSummary) {
+            missed = [];
             window.wisp.hideNotice();
         }
     }
@@ -364,7 +500,7 @@ QtObject {
 
         // The line's sizes are on-screen pixels, whatever the wisp's size.
         wisp.lineLength: Math.max(8, controller.lineLength) / controller.sizeScale
-        // Tucked, the line is slim, flat against the edge.
+        // Tucked, the line is slim, whatever the setting.
         wisp.lineThickness: (controller.tucked ? Math.min(2, Math.max(1, controller.lineThickness))
                                                : Math.max(1, controller.lineThickness)) / controller.sizeScale
         wisp.idleLineHidden: controller.hideIdleLine
@@ -373,6 +509,7 @@ QtObject {
         wisp.dark: controller.dark
         wisp.mediaActive: controller.mediaShown
         wisp.mediaPlaying: controller.media.playing
+        wisp.mediaPaused: controller.media.live && !controller.media.playing
         wisp.mediaTitle: controller.media.title
         wisp.mediaArtist: controller.media.artist
         wisp.mediaPlayerName: controller.media.playerName
@@ -386,6 +523,10 @@ QtObject {
         wisp.calendarEvent: controller.calendar.event
         wisp.calendarNext: controller.calendar.nextEvent
         wisp.calendarNow: controller.calendar.now
+        wisp.calendarLead: controller.calendar.leadMinutes
+        wisp.missed: controller.missed.length
+        wisp.endedJob: controller.endedJob?.status ?? ""
+        wisp.endedJobPercent: controller.endedJob?.percent ?? -1
         wisp.noticeDuration: Math.max(1, Math.min(30, controller.notificationSeconds)) * 1000
     }
 

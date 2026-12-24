@@ -29,6 +29,8 @@ QtObject {
     // The app behind it ("Dolphin"), and its desktop entry, if known.
     property string owner
     property string desktopEntry
+    // The local folder or file it works on, which a click shows; may be empty.
+    property string place
     // 0 to 100, or -1 when unknown.
     property real percent: -1
     // "running", "paused", "done", "failed", or "gone" (ended without

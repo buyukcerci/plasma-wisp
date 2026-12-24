@@ -86,6 +86,12 @@ QtObject {
     readonly property color hairline: dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0.07, 0.09, 0.13, 0.09)
     readonly property color track: dark ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0.07, 0.09, 0.13, 0.1)
     readonly property color trailTrack: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0.07, 0.09, 0.13, 0.08)
+    // On the line (LineStates): the way a job or the time to a meeting still
+    // has to go, the bright spot at the head of a job, and the dots for
+    // notifications.
+    readonly property color lineTrack: dark ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(0.07, 0.09, 0.13, 0.2)
+    readonly property color lineHead: dark ? spark : ink
+    readonly property color dot: dark ? Qt.tint(accent, Qt.rgba(1, 1, 1, 0.45)) : ink
     // A soft wash of the accent under the pointer or behind an icon.
     readonly property real washHover: dark ? 0.1 : 0.08
     readonly property real washIcon: dark ? 0.12 : 0.1
