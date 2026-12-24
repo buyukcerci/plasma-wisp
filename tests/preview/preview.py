@@ -1082,11 +1082,12 @@ def main():
         under(maximized)
         wait(4500)
         before = tucked()
-        out = []
-        controller.tuckedChanged.connect(lambda: out.append(tucked()))
+        came_out = []
+        controller.tuckedChanged.connect(lambda: came_out.append(tucked()))
         video(integration, "Muted elsewhere", volume=0.0, playbackStatus=PLAYING)
         wait(500)
-        check(before and tucked() and not out, f"tucked, music paused, a muted video starts: it stays tucked ({before}, {out})")
+        check(before and tucked() and not came_out,
+              f"tucked, music paused, a muted video starts: it stays tucked ({before}, {came_out})")
         under()
         # The next song loads, with a preview left over from before.
         heard_again()
