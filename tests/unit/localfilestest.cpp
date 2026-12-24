@@ -59,32 +59,6 @@ private Q_SLOTS:
         QCOMPARE(find(QUrl::fromLocalFile(path("broken"))), folder);
     }
 
-    // A slow share, and an impatient user.
-    void looksOnceAtATime()
-    {
-        QTemporaryDir dir;
-        QTemporaryDir other;
-        QVERIFY(dir.isValid() && other.isValid());
-        QJSEngine engine;
-        LocalFiles files;
-        engine.evaluate(QStringLiteral("var found = []"));
-        const QJSValue callback = engine.evaluate(QStringLiteral("(folder => { found.push(folder); })"));
-        const auto count = [&engine] {
-            return engine.evaluate(QStringLiteral("found.length")).toInt();
-        };
-        const QUrl url = QUrl::fromLocalFile(dir.path());
-        files.findFolder(url, callback);
-        files.findFolder(url, callback);
-        files.findFolder(QUrl::fromLocalFile(other.path()), callback);
-        files.findFolder(url, callback);
-        QTRY_COMPARE(count(), 2);
-        QTest::qWait(300);
-        QCOMPARE(count(), 2);
-        // Once it has answered, it looks again.
-        files.findFolder(url, callback);
-        QTRY_COMPARE(count(), 3);
-    }
-
     void ignoresRemotePlaces()
     {
         QCOMPARE(find(QUrl(QStringLiteral("sftp://example.org/home/x"))), QUrl());

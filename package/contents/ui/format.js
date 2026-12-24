@@ -9,26 +9,16 @@
 // A byte count in binary units, as Plasma shows them: "512 MiB", "1.2 GiB",
 // with the desktop's decimal sign.
 function bytes(count) {
+    const units = ["B", "KiB", "MiB", "GiB", "TiB"];
     let value = Math.max(0, Number(count) || 0);
     let unit = 0;
     // From 1023.5 on it would be rounded to "1024".
-    while (value >= 1023.5 && unit < 4) {
+    while (value >= 1023.5 && unit < units.length - 1) {
         value /= 1024;
         ++unit;
     }
     const decimals = unit === 0 || value >= 99.95 ? 0 : 1;
-    const number = value.toFixed(decimals).replace(".", Qt.locale().decimalPoint);
-    switch (unit) {
-    case 0:
-        return i18nc("amount of data: bytes", "%1 B", number);
-    case 1:
-        return i18nc("amount of data: kibibytes", "%1 KiB", number);
-    case 2:
-        return i18nc("amount of data: mebibytes", "%1 MiB", number);
-    case 3:
-        return i18nc("amount of data: gibibytes", "%1 GiB", number);
-    }
-    return i18nc("amount of data: tebibytes", "%1 TiB", number);
+    return value.toFixed(decimals).replace(".", Qt.locale().decimalPoint) + " " + units[unit];
 }
 
 // Time left, rounded the way people say it: "8 s left", "3 min left",
@@ -79,14 +69,11 @@ function joined(parts) {
     return parts.filter(part => part && String(part).length > 0).join(" · ");
 }
 
-// Rich text as plain lines, split where it breaks lines. No more of them, and
-// no more of each, than any real notification needs: the text comes from
-// whoever sent it, and reading it must not take long.
+// Rich text as plain lines, split where it breaks lines.
 function lines(text) {
     return String(text || "")
         .split(/<br\s*\/?>|<\/p>|\n/i)
-        .slice(0, 50)
-        .map(line => plain(line).slice(0, 500))
+        .map(line => plain(line))
         .filter(line => line.length > 0);
 }
 
@@ -116,75 +103,19 @@ function isBrowser(name) {
     return browsers.test(String(name || ""));
 }
 
-// KDE's mail notifier writes its notices with these texts, in the desktop's
-// language, from this catalog; or in English, where that isn't installed or
-// KMail runs in a sandbox.
-const kdeMailCatalog = "akonadi_newmailnotifier_agent";
-
-// Whether line is this text, with anything in place of its "%1", "%2"...:
-// an array with those (from index 1, in the order of the text), or null.
-function filledIn(line, text) {
-    const pattern = oneLine(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s?%\d\s?/g, "\\s?(.*)\\s?");
-    return new RegExp("^" + pattern + "$").exec(line);
-}
-
-// What KDE's mail notifier tells of one mail, from its lines "From: …",
-// "Subject: …" and "In: …", each of which can be turned off in KMail; or null
-// if they tell of something else. Not every language has a colon there.
-function kdeMail(lines) {
-    const rest = lines.slice();
-    const take = (...texts) => {
-        const found = rest.length > 0 ? texts.map(text => filledIn(rest[0], text)).find(match => match) : null;
-        if (found) {
-            rest.shift();
-        }
-        return found ?? null;
-    };
-    const sender = take(i18nd(kdeMailCatalog, "From: %1", "%1"), "From: %1");
-    const subject = take(i18nd(kdeMailCatalog, "Subject: %1", "%1"), "Subject: %1");
-    const folder = take(i18nd(kdeMailCatalog, "In: %1", "%1"), i18nd(kdeMailCatalog, "In: %1 (%2)", "%1", "%2"), "In: %1");
-    if (rest.length > 0 || !(sender || subject || folder)) {
-        return null;
-    }
-    return { sender: sender ? sender[1] : "", subject: subject ? subject[1] : "" };
-}
-
-// The same in a language whose texts aren't there: "Label: value" lines, the
-// sender's first. Two of them at least, each with a label of its own, since a
-// folder's name may hold a colon too.
-function labelledMail(lines) {
-    const label = /^([^:：\d]{1,24})[:：]\s*/;
-    const labels = lines.map(line => label.exec(line)?.[1]).filter(found => found);
-    if (lines.length > 3 || labels.length < 2 || new Set(labels).size < labels.length) {
-        return null;
-    }
-    const values = lines.map(line => line.replace(label, ""));
-    return { sender: values[0], subject: values[1] };
-}
-
-// How many mails a line of a summary tells of: "3 new emails in Inbox" is 3;
-// or 0 when it doesn't tell, or has a number that may be something else, such
-// as one in the folder's name ("Team 12").
+// How many mails a line of the mail notifier's summary tells of: "3 new
+// emails in Inbox" is 3. In other languages the count can come anywhere in
+// the line, so a line with one small plain number (not in quotes, as an
+// account's name is) counts that. Anything else ("Re: 2026 budget", a
+// folder with a number of its own) counts as one mail.
 function mailCount(line) {
-    if (line === i18nd(kdeMailCatalog, "New mail arrived") || line === "New mail arrived") {
-        return 0;
+    const english = String(line).match(/(\d+)\s+new\b/i);
+    if (english) {
+        return parseInt(english[1], 10) || 1;
     }
-    // What the notifier would write for each number the line has. Some
-    // languages write one, or two, as a word.
-    const numbers = [1, 2].concat((line.match(/\d{1,6}/g) || []).slice(0, 5).map(digits => parseInt(digits, 10)));
-    for (const count of numbers) {
-        const text = i18ndcp(kdeMailCatalog, "%2 = name of mail folder; %3 = name of Akonadi POP3/IMAP/etc resource (as user named it)",
-                             "One new email in %2 from \"%3\"", "%1 new emails in %2 from \"%3\"", count, "%2", "%3");
-        const english = count === 1 ? "One new email in %2 from \"%3\"" : count + " new emails in %2 from \"%3\"";
-        if (filledIn(line, text) || filledIn(line, english)) {
-            return count;
-        }
-    }
-    const first = /^(\d{1,3})\s+new\b/i.exec(line);
-    if (first) {
-        return parseInt(first[1], 10);
-    }
-    return /\d/.test(line) ? 0 : 1;
+    const numbers = String(line).replace(/"[^"]*"|“[^”]*”|„[^“”]*[“”]|«[^»]*»/g, " ")
+        .split(/\s+/).filter(word => /^\d{1,3}$/.test(word));
+    return numbers.length === 1 ? (parseInt(numbers[0], 10) || 1) : 1;
 }
 
 // Whether a notification comes from KDE's mail notifier.
@@ -195,39 +126,40 @@ function isKdeMailNotifier(notice) {
 // A notification ({appName, desktopEntry, notifyRcName, originName, category,
 // summary, body, lines}) with what kind it is added (kind: "mail", "event" or
 // ""). New mail also gets sender, subject and count (how many mails it tells
-// of; 0 when that isn't clear). The body stays whole, for when mail is shown
-// as any other notification.
+// of). The body stays whole, for when mail is shown as any other notification.
 //
 // KDE's mail notifier sends one mail as "From: …", "Subject: …", "In: …"
 // lines, in the desktop's language, and several as "3 new emails in …". It
 // gives no title, and then KDE puts the notifier's own name there.
 // Gmail open in a browser tab sends the sender as the title and the subject
 // in the text. Which site it is, Chromium-based browsers tell Plasma apart
-// from the text (originName), and then only that counts, since the text is the
-// site's own; others may put it on the text's first line, or tell nothing
-// (Firefox).
+// from the text (originName); others may put it on the text's first line, or
+// tell nothing (Firefox).
 function classified(notice) {
     const app = [notice.desktopEntry, notice.notifyRcName, notice.appName].join(" ");
     const lines = notice.lines || [];
     const result = Object.assign({}, notice, { kind: "", sender: "", subject: "", count: 0 });
-    const origin = isBrowser(app) ? notice.originName || lines[0] || "" : "";
-    const site = /^(mail|calendar)\.google\.com$/i.test(origin) ? origin : "";
+    const site = isBrowser(app)
+        ? [notice.originName].concat(lines).find(line => /^(mail|calendar)\.google\.com$/i.test(line || "")) || "" : "";
     const reminder = calendarApps.test(app) || /^calendar\./i.test(site);
 
     if (!reminder && (/^email\.arrived/.test(notice.category) || mailApps.test(app) || /^mail\./i.test(site))) {
         result.kind = "mail";
         const rest = lines.filter(line => line !== site);
-        const kde = isKdeMailNotifier(notice);
-        const untitled = !notice.summary || (kde && notice.summary === notice.appName);
-        const one = untitled ? (kde ? kdeMail(rest) : null) ?? labelledMail(rest) : null;
-        if (one) {
-            result.sender = one.sender;
-            result.subject = one.subject;
+        const untitled = !notice.summary || (isKdeMailNotifier(notice) && notice.summary === notice.appName);
+        // "Label: value" lines (KDE's mail notifier): from, subject, folder.
+        // The value may be missing (a mail with no subject), and Chinese
+        // writes a colon of its own, with no space after it.
+        const label = isKdeMailNotifier(notice) ? /^[^:：]{1,24}[:：]\s*/ : /^[^:]{1,24}:\s+/;
+        const labelled = rest.length > 0 && rest.every(line => label.test(line));
+        if (labelled && untitled) {
+            const values = rest.map(line => line.replace(label, ""));
+            result.sender = values[0];
+            result.subject = values.length > 1 ? values[1] : "";
             result.count = 1;
         } else if (untitled && rest.length > 0) {
             // A summary of several folders: add up their counts.
-            const counts = rest.map(mailCount);
-            result.count = counts.includes(0) ? 0 : counts.reduce((sum, count) => sum + count, 0);
+            result.count = rest.reduce((sum, line) => sum + mailCount(line), 0);
             result.subject = rest.join(" · ");
         } else {
             result.sender = notice.summary;

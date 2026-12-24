@@ -536,17 +536,15 @@ Item {
                 wisp.noticeActivated(clicked);
                 return;
             }
-            // The list takes a moment to show (ContentLayer). Until then the
-            // click is on what the collapsed capsule showed.
-            const opened = wisp.expanded && (wisp.expandedMode !== "list" || activityList.visible);
-            const mode = opened ? wisp.expandedMode : wisp.collapsedMode;
-            if (mode === "event") {
+            const showsEvent = wisp.expanded ? wisp.expandedMode === "event" : wisp.collapsedMode === "event";
+            if (showsEvent) {
                 if (wisp.eventLink.length > 0) {
                     wisp.joinRequested(wisp.eventLink);
                 }
                 return;
             }
-            if (mode === "job" && wisp.job) {
+            const showsJob = wisp.expanded ? wisp.expandedMode === "job" : wisp.collapsedMode === "job";
+            if (showsJob && wisp.job) {
                 wisp.job.activateRequested();
             } else if (wisp.mediaActive) {
                 wisp.activated();

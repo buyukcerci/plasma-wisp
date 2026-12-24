@@ -7,7 +7,6 @@
 
 #include <QAbstractListModel>
 #include <QDBusMessage>
-#include <QElapsedTimer>
 #include <QList>
 #include <QString>
 #include <QTimer>
@@ -86,7 +85,7 @@ private:
         bool countVisible = false;
         bool urgent = false;
         //! When this row was first sent by its service, and when it goes if
-        //! that service was a short-lived one (0: it doesn't), in m_clock's ms.
+        //! that service was a short-lived one (0: it doesn't), in ms.
         qint64 serviceSince = 0;
         qint64 expires = 0;
     };
@@ -103,8 +102,6 @@ private:
 
     QList<Entry> m_entries;
     QTimer m_expiry;
-    //! Not the time of day, which can be set back.
-    QElapsedTimer m_clock;
     int m_orphanTimeout = 30000;
     QDBusServiceWatcher *m_watcher;
 };

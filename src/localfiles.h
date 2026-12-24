@@ -7,7 +7,6 @@
 
 #include <QJSValue>
 #include <QObject>
-#include <QSet>
 #include <QUrl>
 #include <qqmlregistration.h>
 
@@ -28,11 +27,6 @@ public:
 
     //! Calls callback with the folder to open for a local url: url itself
     //! when it is a folder, else the folder that holds it. For a url that is
-    //! not local, or on a share that doesn't answer, it is never called. Nor
-    //! while an earlier call for the same url is still looking: a second click
-    //! on a slow share doesn't open the folder twice.
+    //! not local, or on a share that doesn't answer, it is never called.
     Q_INVOKABLE void findFolder(const QUrl &url, const QJSValue &callback);
-
-private:
-    QSet<QUrl> m_looking;
 };

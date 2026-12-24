@@ -233,7 +233,6 @@ QtObject {
 
     property AppProgressSource appProgress: AppProgressSource {
         appName: desktopEntry => controller.playerWindows.appName(desktopEntry)
-        hasJob: desktopEntry => controller.showJobs && controller.jobs.items.some(item => item.desktopEntry === desktopEntry)
         raiseApp: (desktopEntry, appName) => controller.playerWindows.raiseApp(desktopEntry, appName)
     }
 
@@ -253,8 +252,7 @@ QtObject {
             if (notice.kind === "mail") {
                 if (controller.mailNotices) {
                     controller.newMail += Math.max(1, notice.count);
-                    controller.newMailUnclear = controller.newMailUnclear || notice.count === 0;
-                    notice.newCount = controller.newMailUnclear ? 0 : controller.newMail;
+                    notice.newCount = controller.newMail;
                     controller.newMailTimer.restart();
                 } else {
                     notice.kind = "";
@@ -272,14 +270,6 @@ QtObject {
     // New mails since the wisp's mail summary was last clicked. Mail older
     // than this stops counting as new.
     property int newMail: 0
-    // One of their notices didn't tell how many it was for: no number shows
-    // until they start from none again.
-    property bool newMailUnclear: false
-    onNewMailChanged: {
-        if (newMail === 0) {
-            newMailUnclear = false;
-        }
-    }
     property Timer newMailTimer: Timer {
         interval: 30 * 60 * 1000
         onTriggered: controller.newMail = 0

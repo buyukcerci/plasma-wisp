@@ -19,7 +19,7 @@ class Containment : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(uint screen MEMBER m_screen)
-    Q_PROPERTY(QRectF screenGeometry READ screenGeometry)
+    Q_PROPERTY(QRectF screenGeometry MEMBER m_geometry)
 
 public:
     Containment(uint screen, const QRect &geometry, QObject *corona)
@@ -28,17 +28,6 @@ public:
         , m_geometry(geometry)
     {
     }
-
-    QRectF screenGeometry() const
-    {
-        // That screen may be gone, and then Plasma may warn of it in the log.
-        if (m_screen != 0) {
-            ++s_askedInVain;
-        }
-        return m_geometry;
-    }
-
-    static inline int s_askedInVain = 0;
 
 private:
     uint m_screen;
@@ -78,10 +67,9 @@ Q_SIGNALS:
     void screenGeometryChanged(int id);
 };
 
-// Runs with three screens (see main()): Qt's primary one, one to the right of
-// it, and one that lies over the first. That is for a window that moves from
-// one to the other: the offscreen platform puts a window back on the screen
-// its position is on, and layer-shell surfaces have no position.
+// Runs with two screens (see main()); Qt's primary one is the first. They
+// lie over each other, since the offscreen platform moves a window to the
+// screen its position is on, which layer-shell surfaces don't have.
 class WindowKeeperTest : public QObject
 {
     Q_OBJECT
@@ -106,7 +94,7 @@ private Q_SLOTS:
     void followsPlasmasPrimaryScreen()
     {
         const QList<QScreen *> screens = QGuiApplication::screens();
-        QCOMPARE(screens.size(), 3);
+        QCOMPARE(screens.size(), 2);
         FakeCorona corona;
         corona.setScreens({screens[1]->geometry(), screens[0]->geometry()});
 
@@ -115,11 +103,6 @@ private Q_SLOTS:
         keeper.setCorona(&corona);
         keeper.setWindow(&window);
         keeper.setShown(true);
-        QCOMPARE(window.screen(), screens[1]);
-        QCOMPARE(Plasma::Containment::s_askedInVain, 0);
-        // Its first look at the screens is over: from here on, only what the
-        // corona tells makes it look again.
-        QTest::qWait(600);
         QCOMPARE(window.screen(), screens[1]);
 
         // Another one is made primary in the display settings.
@@ -145,11 +128,10 @@ private Q_SLOTS:
         keeper.setShown(true);
         // No desktop yet, as while Plasma starts.
         QCOMPARE(window.screen(), QGuiApplication::primaryScreen());
-        QTest::qWait(600);
 
-        new Plasma::Containment(0, screens[2]->geometry(), &corona);
+        new Plasma::Containment(0, screens[1]->geometry(), &corona);
         Q_EMIT corona.screenGeometryChanged(0);
-        QTRY_COMPARE(window.screen(), screens[2]);
+        QTRY_COMPARE(window.screen(), screens[1]);
     }
 
     // What layer-shell-qt does when the compositor closes the surface, as

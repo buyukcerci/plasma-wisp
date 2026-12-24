@@ -144,8 +144,7 @@ private Q_SLOTS:
             const QDBusConnection app = connectApp(u"browser"_s);
             broadcast(app, u"application://brave-browser.desktop"_s, progress);
             QTRY_COMPARE(model.rowCount(), 1);
-            // Not at once, as one that only came to send this, but soon.
-            QTest::qWait(1000);
+            QTest::qWait(2300);
             QCOMPARE(model.rowCount(), 1);
         }
         QDBusConnection::disconnectFromBus(u"browser"_s);
@@ -191,7 +190,7 @@ private Q_SLOTS:
             broadcast(second, u"application://brave-browser.desktop"_s, {{u"progress"_s, 0.7}});
             QTRY_COMPARE(role(model, 0, LauncherEntries::ProgressRole).toInt(), 70);
         }
-        QTest::qWait(1000);
+        QTest::qWait(2300);
         QDBusConnection::disconnectFromBus(u"first"_s);
         QTest::qWait(300);
         QCOMPARE(model.rowCount(), 1);

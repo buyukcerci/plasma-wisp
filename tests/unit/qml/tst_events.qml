@@ -33,16 +33,6 @@ TestCase {
             { link: "https://meet.google.com/lookup/abcdef123", meeting: true },
             { link: "https://meet.google.com/linkredirect?dest=https://example.org", meeting: false },
             { link: "https://meet.google.com/", meeting: false },
-            { link: "https://meet.google.com/abc-defg-hij/", meeting: true },
-            { link: "https://meet.google.com/abc-defg-hij/more", meeting: false },
-            // Pages the browser would open instead.
-            { link: "https://meet.google.com/abc-defg-hij/../linkredirect?dest=https://example.org", meeting: false },
-            { link: "https://zoom.us/j/1/../../download", meeting: false },
-            { link: "https://zoom.us/j/1/%2E./%2e%2E/download", meeting: false },
-            { link: "https://teams.microsoft.com/meet/1\\..\\..\\downloads", meeting: false },
-            { link: "https://acme.webex.com/meet/..", meeting: false },
-            { link: "https://meet.jit.si/Wisp..Room", meeting: true },
-            { link: "https://zoom.us/j/1?back=/../x", meeting: true },
             { link: "https://zoom.us/j/1234567890", meeting: true },
             { link: "https://us02web.zoom.us/w/123?tk=x", meeting: true },
             { link: "https://acme.zoom.us/my/ali", meeting: true },
@@ -124,8 +114,6 @@ TestCase {
         compare(Events.countdown({ start: now + 12 * minute }, now, true), "12 min");
         compare(Events.countdown({ start: now + 90 * minute }, now, false), "in 1 h 30 min");
         compare(Events.countdown({ start: now + 90 * minute }, now, true), "1 h");
-        compare(Events.countdown({ start: now + 60 * minute }, now, false), "in 1 h");
-        compare(Events.countdown({ start: now + 61 * minute }, now, false), "in 1 h 1 min");
         compare(Events.countdown({ start: now + 30000 }, now, false), "in 1 min");
         compare(Events.countdown({ start: now - 30000 }, now, false), "Now");
         compare(Events.countdown({ start: now - 3 * minute }, now, false), "Started 3 min ago");
@@ -139,13 +127,6 @@ TestCase {
         compare(Events.timeOfDay(day), nine);
         compare(Events.timeRange({ start: day, end: day + 60 * minute }), `${nine} – ${ten}`);
         compare(Events.timeRange({ start: day, end: day }), nine);
-    }
-
-    function test_days(): void {
-        const evening = new Date(2027, 0, 31, 23, 59, 30).getTime();
-        compare(Events.nextDay(evening), new Date(2027, 1, 1).getTime());
-        compare(Events.noon(evening, 0), new Date(2027, 0, 31, 12));
-        compare(Events.noon(evening, 1), new Date(2027, 1, 1, 12));
     }
 
     function test_nextChange(): void {

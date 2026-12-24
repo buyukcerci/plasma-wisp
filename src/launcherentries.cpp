@@ -10,6 +10,7 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusServiceWatcher>
+#include <QDateTime>
 #include <QDebug>
 
 #include <cmath>
@@ -20,16 +21,14 @@ using namespace Qt::StringLiterals;
 namespace
 {
 // A sender that leaves the bus this soon (ms) after it was first seen only
-// came to send its update. "gdbus emit" is gone within some milliseconds; an
-// app that quits hardly ever does so this soon after its first progress.
-constexpr qint64 s_shortLived = 500;
+// came to send its update.
+constexpr qint64 s_shortLived = 2000;
 }
 
 LauncherEntries::LauncherEntries(QObject *parent)
     : QAbstractListModel(parent)
     , m_watcher(new QDBusServiceWatcher(this))
 {
-    m_clock.start();
     auto bus = QDBusConnection::sessionBus();
     m_watcher->setConnection(bus);
     m_watcher->setWatchMode(QDBusServiceWatcher::WatchForUnregistration);
@@ -185,7 +184,7 @@ void LauncherEntries::update(const QString &appUri, const QVariantMap &propertie
 void LauncherEntries::follow(Entry &entry, const QString &service)
 {
     entry.service = service;
-    entry.serviceSince = m_clock.elapsed();
+    entry.serviceSince = QDateTime::currentMSecsSinceEpoch();
     entry.expires = 0;
     if (service.isEmpty()) {
         return;
@@ -216,7 +215,7 @@ void LauncherEntries::onServiceUnregistered(const QString &service)
 void LauncherEntries::drop(const QString &service)
 {
     m_watcher->removeWatchedService(service);
-    const qint64 now = m_clock.elapsed();
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
     bool waits = false;
     for (int row = m_entries.size() - 1; row >= 0; --row) {
         Entry &entry = m_entries[row];
@@ -237,7 +236,7 @@ void LauncherEntries::drop(const QString &service)
 
 void LauncherEntries::removeExpired()
 {
-    const qint64 now = m_clock.elapsed();
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
     qint64 next = 0;
     for (int row = m_entries.size() - 1; row >= 0; --row) {
         const qint64 expires = m_entries.at(row).expires;

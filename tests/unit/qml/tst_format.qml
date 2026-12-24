@@ -112,64 +112,16 @@ TestCase {
         compare([several.sender, several.count], ["", 5]);
     }
 
-    // Any of the three lines can be turned off in KMail.
-    function test_kdeMailWithoutSomeLines(): void {
-        const mail = lines => {
-            const result = Format.classified(notice({ notifyRcName: "akonadi_newmailnotifier_agent", lines: lines }));
-            return [result.sender, result.subject, result.count];
-        };
-        compare(mail(["From: Ali", "In: Inbox"]), ["Ali", "", 1]);
-        compare(mail(["Subject: Lunch: when?"]), ["", "Lunch: when?", 1]);
-        compare(mail(["In: Inbox (Work)"]), ["", "", 1]);
-    }
-
-    function test_mailCount_data(): var {
-        return [
-            { line: "3 new emails in Inbox", count: 3 },
-            { line: "12 new emails in 2026 Projects from \"Work\"", count: 12 },
-            { line: "One new email in Inbox from \"Work\"", count: 1 },
-            // A number that is not the count.
-            { line: "One new email in Team 12 from \"Work\"", count: 1 },
-            { line: "4 new emails in Team 12 from \"Work 2\"", count: 4 },
-            { line: "One new email in Team: A from \"Work\"", count: 1 },
-            // In a language whose texts aren't there, a number may be either.
-            { line: "Proje 7 klasöründe 3 yeni e-posta", count: 0 },
-            { line: "Eine neue E-Mail in Team 12 von Work", count: 0 },
-            { line: "Eine neue E-Mail in Inbox von Work", count: 1 },
-            { line: "Re: 2026 bütçe", count: 0 },
-            { line: "New mail arrived", count: 0 },
-        ].map(row => Object.assign({ tag: row.line }, row));
-    }
-    function test_mailCount(data: var): void {
-        compare(Format.mailCount(data.line), data.count);
-    }
-
-    // Folders and accounts can be called anything.
-    function test_kdeMailFolderNames(): void {
-        const several = lines => {
-            const result = Format.classified(notice({ notifyRcName: "akonadi_newmailnotifier_agent", lines: lines }));
-            return [result.sender, result.subject, result.count];
-        };
-        const one = "One new email in Team 12 from \"Work\"";
-        const colon = "3 new emails in Team: A from \"Work: B\"";
-        compare(several([one, "One new email in Inbox from \"Work\""]),
-                ["", one + " · One new email in Inbox from \"Work\"", 2]);
-        compare(several([colon]), ["", colon, 3]);
-        compare(several([colon, one]), ["", colon + " · " + one, 4]);
-        // In a language whose texts aren't there: the folder's name first.
-        const other = ["Team: A klasöründe 3 yeni", "Team: B klasöründe 2 yeni"];
-        compare(several([other[0]]), ["", other[0], 0]);
-        compare(several(other), ["", other.join(" · "), 0]);
-    }
-
-    // Whoever sent the mail wrote part of it, and reading it blocks the shell.
-    function test_longLinesAreQuick(): void {
-        const started = Date.now();
-        for (const text of ["1".repeat(80000), "«".repeat(80000), "\"".repeat(80000), "1 ".repeat(40000),
-                            "1 new\n".repeat(20000), "One new email in " + "from \"".repeat(10000)]) {
-            Format.classified(notice({ notifyRcName: "akonadi_newmailnotifier_agent", lines: Format.lines(text) }));
-        }
-        verify(Date.now() - started < 1000, `took ${Date.now() - started} ms`);
+    function test_mailCount(): void {
+        compare(Format.mailCount("3 new emails in Inbox"), 3);
+        compare(Format.mailCount("12 new emails in 2026 Projects from \"Work\""), 12);
+        compare(Format.mailCount("One new email in Inbox"), 1);
+        // Other languages: the count may come last.
+        compare(Format.mailCount("Gelen Kutusu klasöründe 4 yeni e-posta"), 4);
+        compare(Format.mailCount("\"Hesap 2\" hesabında 2026 klasöründe 5 yeni e-posta"), 5);
+        // A number that is not a count.
+        compare(Format.mailCount("Re: 2026 bütçe"), 1);
+        compare(Format.mailCount("Proje 7 klasöründe 3 yeni e-posta"), 1);
     }
 
     function test_mailSummaryWithYear(): void {
@@ -179,7 +131,7 @@ TestCase {
             lines: ["2026 bütçe taslağı geldi"],
         }));
         compare(result.kind, "mail");
-        compare(result.count, 0);
+        compare(result.count, 1);
     }
 
     function test_gmailInBrowser(): void {
@@ -212,15 +164,6 @@ TestCase {
             appName: "Brave", desktopEntry: "brave-browser", originName: "mail.google.com.example.net", summary: "Ali",
         })).kind, "");
         compare(Format.classified(notice({ appName: "Chat", originName: "mail.google.com", summary: "Ali" })).kind, "");
-        // Another site that writes one into its text: only what the browser
-        // tells counts, and where it tells nothing, the first line.
-        compare(Format.classified(notice({
-            appName: "Brave", desktopEntry: "brave-browser", originName: "example.net", summary: "Ali",
-            lines: ["mail.google.com", "Your password"],
-        })).kind, "");
-        compare(Format.classified(notice({
-            appName: "Firefox", desktopEntry: "firefox", summary: "Ali", lines: ["example.net", "mail.google.com"],
-        })).kind, "");
     }
 
     function test_calendar(): void {

@@ -54,9 +54,6 @@ QtObject {
     // - The page may name the preview to the browser's own player too, so
     //   both players show it while the music still plays. Then the capsule
     //   keeps showing the last track that was heard (see held).
-    // - A page has one title for all its videos, so the two may name the music
-    //   and a preview alike, for a while or for good. How long the videos are
-    //   tells them apart then: see otherVideo.
     // - A page whose music the user muted looks much like a preview, but is
     //   what the user listens to, or will: see mutedMain.
     readonly property var chosen: source.mpris2Model.currentPlayer ?? null
@@ -91,13 +88,13 @@ QtObject {
         if (!integration || !own) {
             return source.chosen;
         }
-        if (source.held || source.leftover) {
+        if (source.held) {
             return own;
         }
         const ownPlays = own.playbackStatus === Mpris.PlaybackStatus.Playing;
         const counts = integration.playbackStatus === Mpris.PlaybackStatus.Playing
-            && (!muted(integration) || source.mutedMusic);
-        if (sameTrack(source.ownTitle, integration.track) && (counts || !source.otherVideo)) {
+            && (!muted(integration) || source.mutedMain);
+        if (sameTrack(source.ownTitle, integration.track)) {
             return ownPlays && !counts ? own : integration;
         }
         return counts && !ownPlays ? integration : own;
@@ -112,11 +109,10 @@ QtObject {
     // The integration plays with its sound on.
     readonly property bool aloud: integration?.playbackStatus === Mpris.PlaybackStatus.Playing && !muted(integration)
 
-    // The browser's own player's track. While music is heard, or the
-    // integration is on a muted preview, a new one that the integration
-    // doesn't name (yet) waits a moment: a page names a preview to the
-    // browser's own player a little before the integration tells of it, and
-    // that it is muted.
+    // The browser's own player's track. While music is heard, a new one that
+    // the integration doesn't name (yet) waits a moment: a page names a
+    // preview to the browser's own player a little before the integration
+    // tells of it, and that it is muted.
     property string ownTitle: ""
     readonly property string ownTrack: browserOwn?.track ?? ""
     readonly property string integrationTrack: integration?.track ?? ""
@@ -126,8 +122,7 @@ QtObject {
     }
     onOwnTrackChanged: {
         const both = aloud && sameTrack(ownTrack, integrationTrack);
-        const silent = heard !== null && muted(integration) && !mutedMusic;
-        if ((aloud || held || silent) && !both && ownTitle.length > 0) {
+        if ((aloud || held) && !both && ownTitle.length > 0) {
             source.ownTitleTimer.restart();
         } else {
             takeOwnTitle();
@@ -149,16 +144,15 @@ QtObject {
         onTriggered: source.takeOwnTitle()
     }
 
-    // The last track the integration played aloud (or muted by the user): its
-    // title, artist, length and the page's cover, which the browser's own
-    // player lacks (it may give the browser's icon instead); and the browser
-    // (its process). Noted once it has played aloud for a moment, since the
-    // integration tells that a preview is muted after its title.
+    // The last track the integration played aloud: its title, artist and
+    // the page's cover, which the browser's own player lacks (it may give
+    // the browser's icon instead); and the browser (its process).
+    // Noted once it has played aloud for a moment, since the integration
+    // tells that a preview is muted after its title.
     property var noted: null
     readonly property var heard: noted && integration && integration.kdePid === noted.browser ? noted : null
-    readonly property bool onMusic: aloud || (mutedMain && !otherVideo)
-    readonly property string heardKey: onMusic && integration.track
-        ? [integration.kdePid, integration.track, integration.artist, integration.artUrl, integration.length].join("\n") : ""
+    readonly property string heardKey: aloud && integration.track
+        ? `${integration.kdePid}\n${integration.track}\n${integration.artist}\n${integration.artUrl}` : ""
     onHeardKeyChanged: {
         if (heardKey.length > 0) {
             source.noteTimer.restart();
@@ -167,15 +161,9 @@ QtObject {
         }
     }
     property Timer noteTimer: Timer {
-        // A page may name a preview well before it plays, while the video that
-        // plays is still the music, as its length tells. Only when the name
-        // stays is it the music's own, corrected.
-        interval: source.renamed ? 5000 : 300
+        interval: 300
         onTriggered: {
             const integration = source.integration;
-            if (source.misnamed) {
-                return;
-            }
             if (!sameTrack(integration.track, source.heard?.title ?? " ")) {
                 source.previews = [];
             }
@@ -183,72 +171,21 @@ QtObject {
                 title: integration.track,
                 artist: integration.artist ?? "",
                 artUrl: integration.artUrl ?? "",
-                length: integration.length ?? 0,
                 browser: integration.kdePid,
             };
-            source.musicOver = false;
         }
     }
-
-    // The track that was heard still plays, but the page now names it
-    // something else; and that is the name of a preview, which it had when the
-    // music was paused and played again, say.
-    readonly property bool renamed: heard !== null && onMusic && !sameTrack(integrationTrack, heard.title)
-        && heard.length > 0 && heard.length < endless && Math.abs(integration.length - heard.length) < 100000
-    readonly property bool misnamed: renamed && previews.some(title => sameTrack(integrationTrack, title))
-
-    // The integration is on another video than the browser's own player, going
-    // by how long they are (microseconds). The browser's own may not tell.
-    // Only told while there is music to tell from others.
-    readonly property bool otherVideo: {
-        const own = source.browserOwn?.length ?? 0;
-        if (!source.heard || !(own > 0)) {
-            return false;
-        }
-        const other = source.integration.length ?? 0;
-        if (own >= source.endless) {
-            // A live stream, for which the integration gives no length.
-            return other > 0 && other < source.endless;
-        }
-        // The two round the same length their own way.
-        return Math.abs(own - other) > 1000000;
-    }
-
-    // Whether the browser's own player has something playing or paused.
-    readonly property bool ownLive: browserOwn?.playbackStatus === Mpris.PlaybackStatus.Playing
-        || browserOwn?.playbackStatus === Mpris.PlaybackStatus.Paused
-
     // Forgotten once the browser plays it no more: a title from a closed tab
     // must not come back.
     property Timer forgetTimer: Timer {
         interval: 1500
-        running: source.noted !== null && !source.aloud && (!source.heard || !source.ownLive)
-            && !(source.leftover && source.musicOver)
+        running: source.noted !== null && !source.aloud && (!source.heard
+            || (source.browserOwn?.playbackStatus !== Mpris.PlaybackStatus.Playing
+                && source.browserOwn?.playbackStatus !== Mpris.PlaybackStatus.Paused))
         onTriggered: {
-            if (source.leftover) {
-                source.musicOver = true;
-            } else {
-                source.forget();
-            }
-        }
-    }
-    function forget(): void {
-        noted = null;
-        previews = [];
-        mutedMain = false;
-        musicOver = false;
-    }
-
-    // The music has stopped (its tab was closed, or the next song still
-    // loads), and what the integration has left is a muted preview: that is
-    // not what plays now. The music is over when nothing follows it soon.
-    readonly property bool leftover: heard !== null && browserOwn !== null && !ownLive && !mutedMusic
-        && muted(integration) && (integration.playbackStatus === Mpris.PlaybackStatus.Playing
-            || integration.playbackStatus === Mpris.PlaybackStatus.Paused)
-    property bool musicOver: false
-    onOwnLiveChanged: {
-        if (ownLive && musicOver) {
-            forget();
+            source.noted = null;
+            source.previews = [];
+            source.mutedMain = false;
         }
     }
 
@@ -258,30 +195,14 @@ QtObject {
     property bool mutedMain: false
     property Timer mutedTimer: Timer {
         interval: 300
-        running: source.heard !== null && !source.mutedMain && source.ownLive && source.muted(source.integration)
-            && !source.otherVideo && source.integrationTrack.length > 0
-            && source.sameTrack(source.integrationTrack, source.heard.title)
+        running: source.heard !== null && !source.mutedMain && source.muted(source.integration)
+            && source.integrationTrack.length > 0 && source.sameTrack(source.integrationTrack, source.heard.title)
         onTriggered: source.mutedMain = true
-    }
-    // Unless it is a preview on the muted page: another video than the
-    // browser's own player is on, and not just because the two tell of the
-    // next song one after the other.
-    readonly property bool mutedMusic: mutedMain && !away
-    property bool away: false
-    onOtherVideoChanged: {
-        if (!otherVideo) {
-            away = false;
-        }
-    }
-    property Timer awayTimer: Timer {
-        interval: 500
-        running: source.otherVideo && !source.away
-        onTriggered: source.away = true
     }
 
     // The muted video the integration is on that is not the music, if any,
     // and all of those since the music was last heard.
-    readonly property string preview: heard && muted(integration) && !mutedMusic && integrationTrack.length > 0
+    readonly property string preview: heard && muted(integration) && !mutedMain && integrationTrack.length > 0
         && !sameTrack(integrationTrack, heard.title) ? integrationTrack : ""
     property var previews: []
     onPreviewChanged: {
@@ -294,13 +215,11 @@ QtObject {
     // integration is on one), playing or over, and yet still plays, so the
     // music is still heard: the capsule keeps the last heard track, and its
     // buttons work the browser's own player. Pausing the music there leaves
-    // it held, so that Play resumes the music and not the preview. Music that
-    // was paused before the preview is held too, if the lengths tell that it
-    // is still what the browser's own player is on.
+    // it held, so that Play resumes the music and not the preview.
     property bool heldPlaying: false
     readonly property bool held: {
         const own = source.browserOwn;
-        if (!source.heard || !own || source.aloud || source.mutedMusic || source.musicOver) {
+        if (!source.heard || !own || source.aloud || source.mutedMain) {
             return false;
         }
         const names = source.ownTitle.length === 0 ? source.preview.length > 0
@@ -310,19 +229,18 @@ QtObject {
             return false;
         }
         return own.playbackStatus === Mpris.PlaybackStatus.Playing
-            || (own.playbackStatus === Mpris.PlaybackStatus.Paused && (source.heldPlaying || source.otherVideo));
+            || (own.playbackStatus === Mpris.PlaybackStatus.Paused && source.heldPlaying);
     }
     onHeldChanged: {
         heldPlaying = held;
         console.info(held ? `plasma-wisp: a muted preview plays, keeping "${heard.title}"` : "plasma-wisp: the preview is over");
     }
 
-    // What the capsule shows comes from heard while held, while the page gives
-    // it a preview's name, and also while the capsule shows the browser's own
-    // player on the track heard last, for the page's cover in place of the
-    // browser's icon.
+    // What the capsule shows comes from heard while held, and also while it
+    // shows the browser's own player on the track heard last, for the
+    // page's cover in place of the browser's icon.
     readonly property bool showsHeard: {
-        if (source.held || source.misnamed || source.leftover) {
+        if (source.held) {
             return true;
         }
         const own = source.browserOwn;
@@ -338,10 +256,8 @@ QtObject {
         if (!integration) {
             return "";
         }
-        const seconds = p => p.length > 0 && p.length < source.endless ? `${Math.round(p.length / 1000000)} s` : "?";
-        const describe = p => p
-            ? `"${p.track ?? ""}" status ${p.playbackStatus} volume ${p.volume ?? "?"} length ${seconds(p)}` : "not found";
-        const shown = source.held ? "held" : source.leftover ? "over" : source.misnamed ? "integration, misnamed" : source.showsHeard ? "own, with the integration's cover" : source.player === integration ? "integration" : source.player === own ? "own" : "other";
+        const describe = p => p ? `"${p.track ?? ""}" status ${p.playbackStatus} volume ${p.volume ?? "?"}` : "not found";
+        const shown = source.held ? "held" : source.showsHeard ? "own, with the integration's cover" : source.player === integration ? "integration" : source.player === own ? "own" : "other";
         return `integration ${describe(integration)}, own ${describe(own)} -> ${shown}`;
     }
     onBrowserStateChanged: {
@@ -404,11 +320,6 @@ QtObject {
     onNewArtistChanged: Qt.callLater(source.takeTrack)
     onNewArtUrlChanged: Qt.callLater(source.takeTrack)
     function takeTrack(): void {
-        if (active && player && !live && !showsHeard && !player.track) {
-            // Its tab was closed: the capsule goes in a moment, and keeps the
-            // track until then, not the browser's name.
-            return;
-        }
         artist = newArtist;
         artUrl = newArtUrl;
         title = newTitle;
@@ -417,11 +328,10 @@ QtObject {
     // Microseconds; 0 when unknown. Browsers give a live stream the largest
     // 64-bit length, hundreds of thousands of years, so anything past a few
     // years is taken as unknown too, and the capsule shows no progress.
-    readonly property real endless: 1e14
     readonly property real length: {
         // The player's position is the preview's while held.
         const length = held ? 0 : (player?.length ?? 0);
-        return length > 0 && length < endless ? length : 0;
+        return length > 0 && length < 1e14 ? length : 0;
     }
     readonly property real rate: player?.rate ?? 1
     property real position: 0
@@ -472,26 +382,11 @@ QtObject {
         }
     }
 
-    onLiveChanged: {
-        Qt.callLater(takeTrack);
-        updateActive();
-    }
-    onActiveChanged: {
-        if (!active) {
-            // What it kept of a closed tab.
-            takeTrack();
-        }
-    }
-    // Once the player's message has been taken in whole: a browser tells that
-    // a video plays first, and that it is muted after it.
+    onLiveChanged: updateActive()
     onPlayingChanged: {
         if (playing && pausedLong) {
-            Qt.callLater(resumeIfPlaying);
-        }
-    }
-    function resumeIfPlaying(): void {
-        if (playing && pausedLong) {
             pausedLong = false;
+            updateActive();
         }
     }
     onTitleChanged: {

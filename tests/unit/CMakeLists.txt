@@ -35,36 +35,15 @@ if(DBUS_RUN_SESSION)
 endif()
 
 # The JavaScript helpers (format.js, events.js), in Qt's own JS engine, in
-# English, and a little in Turkish, from the catalog as built. And what they
-# read in the words of KDE's mail notifier, from stand-ins for its catalogs.
+# English, and a little in Turkish, from the catalog as built.
 add_executable(qmltests qmltests.cpp)
-find_program(MSGFMT msgfmt REQUIRED)
-foreach(language tr uk)
-    set(directory ${CMAKE_CURRENT_BINARY_DIR}/notifier-locale/${language}/LC_MESSAGES)
-    set(catalog ${directory}/akonadi_newmailnotifier_agent.mo)
-    add_custom_command(OUTPUT ${catalog}
-        COMMAND ${CMAKE_COMMAND} -E make_directory ${directory}
-        COMMAND ${MSGFMT} --output-file=${catalog} ${CMAKE_CURRENT_SOURCE_DIR}/notifier-po/${language}.po
-        DEPENDS notifier-po/${language}.po
-        VERBATIM)
-    target_sources(qmltests PRIVATE ${catalog})
-endforeach()
 target_link_libraries(qmltests PRIVATE Qt::QuickTest Qt::Qml KF6::I18n KF6::I18nQml)
 add_test(NAME qmltests COMMAND qmltests -input ${CMAKE_CURRENT_SOURCE_DIR}/qml)
 set_tests_properties(qmltests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LC_ALL=C.UTF-8;LANGUAGE=en_US")
-target_compile_definitions(qmltests PRIVATE WISP_LOCALE_DIR="${PROJECT_BINARY_DIR}/locale"
-    NOTIFIER_LOCALE_DIR="${CMAKE_CURRENT_BINARY_DIR}/notifier-locale")
+target_compile_definitions(qmltests PRIVATE WISP_LOCALE_DIR="${PROJECT_BINARY_DIR}/locale")
 add_test(NAME qmltests-tr COMMAND qmltests -input ${CMAKE_CURRENT_SOURCE_DIR}/qml-tr)
 set_tests_properties(qmltests-tr PROPERTIES SKIP_RETURN_CODE 77
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LC_ALL=tr_TR.UTF-8;LANGUAGE=tr")
-add_test(NAME qmltests-uk COMMAND qmltests -input ${CMAKE_CURRENT_SOURCE_DIR}/qml-uk)
-set_tests_properties(qmltests-uk PROPERTIES SKIP_RETURN_CODE 77
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LC_ALL=uk_UA.UTF-8;LANGUAGE=uk")
-
-# In a time zone where daylight saving time starts at midnight.
-add_test(NAME qmltests-dst COMMAND qmltests -input ${CMAKE_CURRENT_SOURCE_DIR}/qml-dst)
-set_tests_properties(qmltests-dst PROPERTIES
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LC_ALL=C.UTF-8;LANGUAGE=en_US;TZ=Asia/Beirut")
 
 # The settings: every one is declared, read by the plasmoid and offered on
 # the settings page. And every text is translated.

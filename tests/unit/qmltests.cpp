@@ -39,7 +39,6 @@ public Q_SLOTS:
     {
         // The catalogs as built, not the ones of an installed wisp.
         KLocalizedString::addDomainLocaleDir("plasma_applet_io.github.buyukcerci.plasmawisp", QStringLiteral(WISP_LOCALE_DIR));
-        KLocalizedString::addDomainLocaleDir("akonadi_newmailnotifier_agent", QStringLiteral(NOTIFIER_LOCALE_DIR));
         auto *context = new KLocalizedQmlContext(engine);
         context->setTranslationDomain(QStringLiteral("plasma_applet_io.github.buyukcerci.plasmawisp"));
         engine->rootContext()->setContextObject(context);

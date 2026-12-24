@@ -134,13 +134,8 @@ QRect WindowKeeper::plasmasPrimaryScreen() const
         }
         bool known = false;
         const int screen = child->property("screen").toInt(&known);
-        if (!known || screen != 0) {
-            continue;
-        }
-        // Only asked of this one: another's screen may be gone, and Plasma
-        // then has nothing to tell but a warning.
         const QRect geometry = child->property("screenGeometry").toRectF().toRect();
-        if (!geometry.isEmpty()) {
+        if (known && screen == 0 && !geometry.isEmpty()) {
             return geometry;
         }
     }
@@ -195,9 +190,6 @@ void WindowKeeper::update()
         return;
     }
     m_window->hide();
-    // Qt puts a window on the screen its position is on when it makes it, and
-    // a wisp's position is 0,0 whatever its screen: that comes first.
-    m_window->create();
     m_window->setScreen(screen);
     m_window->show();
     m_sinceShown.start();

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-wisp\n"
 "Report-Msgid-Bugs-To: https://github.com/buyukcerci/plasma-wisp/issues\n"
-"POT-Creation-Date: 2026-12-24 15:00+0300\n"
+"POT-Creation-Date: 2026-12-24 13:45+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -69,20 +69,20 @@ msgid_plural "and %1 more"
 msgstr[0] ""
 msgstr[1] ""
 
-#: package/contents/ui/AppProgressSource.qml:92
+#: package/contents/ui/AppProgressSource.qml:89
 msgid "Download finished"
 msgstr ""
 
-#: package/contents/ui/AppProgressSource.qml:92
+#: package/contents/ui/AppProgressSource.qml:89
 msgctxt "an app's work"
 msgid "Finished"
 msgstr ""
 
-#: package/contents/ui/AppProgressSource.qml:93
+#: package/contents/ui/AppProgressSource.qml:90
 msgid "Downloading"
 msgstr ""
 
-#: package/contents/ui/AppProgressSource.qml:93
+#: package/contents/ui/AppProgressSource.qml:90
 msgctxt "an app's work"
 msgid "In progress"
 msgstr ""
@@ -209,136 +209,136 @@ msgstr ""
 msgid "Glow:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:222 package/contents/ui/format.js:74
+#: package/contents/ui/ConfigGeneral.qml:216 package/contents/ui/format.js:64
 msgctxt "a percentage"
 msgid "%1%"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:222
+#: package/contents/ui/ConfigGeneral.qml:216
 msgid "Off"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:231
+#: package/contents/ui/ConfigGeneral.qml:225
 msgid "Accent color:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:233
+#: package/contents/ui/ConfigGeneral.qml:227
 msgid "From the cover art, else the system's"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:240
+#: package/contents/ui/ConfigGeneral.qml:234
 msgid "System accent color"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:248
+#: package/contents/ui/ConfigGeneral.qml:242
 msgid "Custom:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:261
+#: package/contents/ui/ConfigGeneral.qml:255
 msgid "Activity"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:266
+#: package/contents/ui/ConfigGeneral.qml:260
 msgid "Show:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:267
+#: package/contents/ui/ConfigGeneral.qml:261
 msgid "Music and videos"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:272
+#: package/contents/ui/ConfigGeneral.qml:266
 msgid "File copies and other jobs"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:277
+#: package/contents/ui/ConfigGeneral.qml:271
 msgid "Downloads and other app progress"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:282
+#: package/contents/ui/ConfigGeneral.qml:276
 msgid "A glow when a notification pops up"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:287
+#: package/contents/ui/ConfigGeneral.qml:281
 msgid "A short summary of the notification"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:292
+#: package/contents/ui/ConfigGeneral.qml:286
 msgid "Summary stays for:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:303
+#: package/contents/ui/ConfigGeneral.qml:297
 msgid "seconds"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:327
+#: package/contents/ui/ConfigGeneral.qml:321
 msgid "Stays until it stops"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:330
+#: package/contents/ui/ConfigGeneral.qml:324
 msgid "Goes after 1 second"
 msgid_plural "Goes after %1 seconds"
 msgstr[0] ""
 msgstr[1] ""
 
-#: package/contents/ui/ConfigGeneral.qml:332
+#: package/contents/ui/ConfigGeneral.qml:326
 msgid "Goes after 1 minute"
 msgid_plural "Goes after %1 minutes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: package/contents/ui/ConfigGeneral.qml:335
+#: package/contents/ui/ConfigGeneral.qml:329
 msgid "Paused media:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:353
+#: package/contents/ui/ConfigGeneral.qml:347
 msgid "Calendar and mail"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:358
+#: package/contents/ui/ConfigGeneral.qml:352
 msgid "Calendar:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:359
+#: package/contents/ui/ConfigGeneral.qml:353
 msgid "Show the next event before it starts"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:364
+#: package/contents/ui/ConfigGeneral.qml:358
 msgid "Show it:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:375
+#: package/contents/ui/ConfigGeneral.qml:369
 msgid "minutes before"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:386
+#: package/contents/ui/ConfigGeneral.qml:380
 msgid "Events come from the calendars of KDE's PIM apps: add your Google or other account in Merkuro Calendar or KOrganizer, then tick the calendars on the Calendars page here. The wisp never signs in to Google itself."
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:387
+#: package/contents/ui/ConfigGeneral.qml:381
 msgid "Needs Plasma's calendar add-on for KDE's PIM apps (the kdepim-addons package) and an account in Merkuro Calendar or KOrganizer."
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:392
+#: package/contents/ui/ConfigGeneral.qml:386
 msgid "Mail:"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:394
+#: package/contents/ui/ConfigGeneral.qml:388
 msgid "Show new mail with its sender and subject"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:403
+#: package/contents/ui/ConfigGeneral.qml:397
 msgid "Works with the new-mail notifications of KMail, Thunderbird and other mail apps, and of Gmail open in a browser tab with its notifications on."
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:411
+#: package/contents/ui/ConfigGeneral.qml:405
 msgid "For a click on a KMail notice to open that mail, turn on \"Show Action Buttons\" in KMail: Settings → Configure KMail → Accounts → Receiving → Other Actions…. Until then a click only brings KMail forward."
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:414
+#: package/contents/ui/ConfigGeneral.qml:408
 msgid "Check Again"
 msgstr ""
 
-#: package/contents/ui/ConfigGeneral.qml:428
+#: package/contents/ui/ConfigGeneral.qml:422
 msgid "Changes show on the wisp as soon as you press Apply. Right-click the wisp to open these settings again."
 msgstr ""
 
@@ -408,92 +408,62 @@ msgid_plural "%1 new"
 msgstr[0] ""
 msgstr[1] ""
 
-#: package/contents/ui/events.js:172
+#: package/contents/ui/events.js:167
 msgctxt "time until an event, short: hours"
 msgid "%1 h"
 msgstr ""
 
-#: package/contents/ui/events.js:174
-msgctxt "time until an event: hours"
-msgid "in %1 h"
-msgstr ""
-
-#: package/contents/ui/events.js:175
+#: package/contents/ui/events.js:168
 msgctxt "time until an event: hours, minutes"
 msgid "in %1 h %2 min"
 msgstr ""
 
-#: package/contents/ui/events.js:177
+#: package/contents/ui/events.js:170
 msgctxt "time until an event, short: minutes"
 msgid "%1 min"
 msgstr ""
 
-#: package/contents/ui/events.js:178
+#: package/contents/ui/events.js:171
 msgctxt "time until an event: minutes"
 msgid "in %1 min"
 msgstr ""
 
-#: package/contents/ui/events.js:181
+#: package/contents/ui/events.js:174
 msgctxt "an event starts now"
 msgid "Now"
 msgstr ""
 
-#: package/contents/ui/events.js:183
+#: package/contents/ui/events.js:176
 msgctxt "an event started this many minutes ago"
 msgid "Started %1 min ago"
 msgstr ""
 
-#: package/contents/ui/format.js:23
-msgctxt "amount of data: bytes"
-msgid "%1 B"
-msgstr ""
-
-#: package/contents/ui/format.js:25
-msgctxt "amount of data: kibibytes"
-msgid "%1 KiB"
-msgstr ""
-
-#: package/contents/ui/format.js:27
-msgctxt "amount of data: mebibytes"
-msgid "%1 MiB"
-msgstr ""
-
-#: package/contents/ui/format.js:29
-msgctxt "amount of data: gibibytes"
-msgid "%1 GiB"
-msgstr ""
-
 #: package/contents/ui/format.js:31
-msgctxt "amount of data: tebibytes"
-msgid "%1 TiB"
-msgstr ""
-
-#: package/contents/ui/format.js:41
 msgctxt "time left: seconds"
 msgid "%1 s left"
 msgstr ""
 
-#: package/contents/ui/format.js:45
+#: package/contents/ui/format.js:35
 msgctxt "time left: minutes"
 msgid "%1 min left"
 msgstr ""
 
-#: package/contents/ui/format.js:49
+#: package/contents/ui/format.js:39
 msgctxt "time left: hours"
 msgid "%1 h left"
 msgstr ""
 
-#: package/contents/ui/format.js:50
+#: package/contents/ui/format.js:40
 msgctxt "time left: hours, minutes"
 msgid "%1 h %2 min left"
 msgstr ""
 
-#: package/contents/ui/format.js:52
+#: package/contents/ui/format.js:42
 msgctxt "time left: days"
 msgid "%1 d left"
 msgstr ""
 
-#: package/contents/ui/format.js:53
+#: package/contents/ui/format.js:43
 msgctxt "time left: days, hours"
 msgid "%1 d %2 h left"
 msgstr ""
