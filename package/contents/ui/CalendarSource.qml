@@ -9,6 +9,8 @@ import QtQuick
 
 import org.kde.plasma.workspace.calendar as PlasmaCalendar
 
+import io.github.buyukcerci.plasmawisp.private as Private
+
 import "events.js" as Events
 
 /*
@@ -25,7 +27,8 @@ import "events.js" as Events
  * Off (enabled false), the plugin is not loaded and nothing runs. On, a
  * single timer wakes when something can change: the countdown's minute, an
  * event coming into the lead time or leaving, or midnight; the plugin tells
- * when events change.
+ * when events change, and ClockWatch when the computer has slept or the time
+ * was set.
  */
 QtObject {
     id: source
@@ -67,6 +70,10 @@ QtObject {
         return new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
     }
 
+    // The plugin passes to-dos on as events. What a thing is, it only tells
+    // as the title of its section in the Digital Clock's agenda, translated.
+    readonly property string todoType: i18ndc("plasmashellprivateplugin", "Agenda listview section title", "Todo")
+
     // The events of today and tomorrow, from the plugin.
     function collect(): var {
         const backend = loader.objectAt(0);
@@ -77,6 +84,9 @@ QtObject {
         const events = [];
         for (const offset of [0, 1]) {
             for (const data of model.eventsForDate(day(offset))) {
+                if (data.eventType === todoType) {
+                    continue;
+                }
                 events.push({
                     title: String(data.title || ""),
                     description: String(data.description || ""),
@@ -102,6 +112,11 @@ QtObject {
         });
     }
 
+    // Whether two events (or null) would show differently.
+    function differs(a: var, b: var): bool {
+        return ["key", "description", "end", "color"].some(name => a?.[name] !== b?.[name]);
+    }
+
     function announce(signalKey: string): bool {
         if (announced.includes(signalKey)) {
             return false;
@@ -119,17 +134,21 @@ QtObject {
         }
         const backend = loader.objectAt(0);
         if (backend) {
-            // Past midnight, the plugin loads the new month if it has to.
-            backend.calendar.today = new Date();
+            // The plugin loads the events of the month grid on display, and
+            // that stays where it is when today moves on. Neither does
+            // anything while the date is the same.
+            const today = new Date();
+            backend.calendar.today = today;
+            backend.calendar.displayedDate = today;
         }
         now = Date.now();
         const picked = Events.pick(collect(), now, leadMs, graceMs, dismissed);
         const current = described(picked.current);
-        if ((current?.key ?? "") !== (event?.key ?? "") || (current?.link ?? "") !== (event?.link ?? "")) {
+        if (differs(current, event)) {
             event = current;
         }
         const next = described(picked.next);
-        if ((next?.key ?? "") !== (nextEvent?.key ?? "")) {
+        if (differs(next, nextEvent)) {
             nextEvent = next;
         }
         if (current) {
@@ -144,7 +163,7 @@ QtObject {
         }
 
         // Wake at the next change, but at least every 15 minutes (and at
-        // midnight), so a suspend or a changed clock cannot leave it stale.
+        // midnight).
         const midnight = day(1).getTime() - now + 1000;
         wakeTimer.interval = Math.min(Events.nextChange(picked, now, 15 * 60000), midnight);
         wakeTimer.restart();
@@ -157,6 +176,12 @@ QtObject {
     property Timer wakeTimer: Timer {
         repeat: false
         onTriggered: source.refresh()
+    }
+
+    // The timer stands still while the computer sleeps.
+    property Private.ClockWatch clockWatch: Private.ClockWatch {
+        enabled: source.enabled
+        onJumped: source.refresh()
     }
 
     // The plugin, loaded only while this is on.

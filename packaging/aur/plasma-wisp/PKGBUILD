@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # DRAFT. Before submitting to the AUR:
-#   1. the repository must be public and a v0.1.0 tag must exist,
+#   1. a v0.1.0 tag must exist,
 #   2. replace sha256sums with the real checksum (run `updpkgsums`),
 #   3. regenerate .SRCINFO (`makepkg --printsrcinfo > .SRCINFO`).
 #
@@ -20,12 +20,14 @@ depends=(
   'glibc'
   'kcmutils'
   'kdeclarative'
+  'ki18n'
   'kio'
   'kirigami'
   'kservice'
+  'kwindowsystem'
   'layer-shell-qt'
   'libplasma'
-  'plasma-workspace'
+  'plasma-workspace>=6.6'
   'qt6-base'
   'qt6-declarative'
 )
@@ -33,6 +35,7 @@ optdepends=(
   'kdepim-addons: calendar events in the wisp (the PIM Events calendar plugin)'
   'kdepim-runtime: Google and other calendar accounts for the calendar events'
   'merkuro: to add a calendar account (or korganizer)'
+  'plasma-browser-integration: to switch to the browser tab that plays'
 )
 makedepends=(
   'cmake'

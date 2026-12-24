@@ -12,7 +12,7 @@ during Do Not Disturb). The preview adds and changes rows through the Store.
 from enum import IntEnum
 
 from PySide6.QtCore import (Property, QAbstractListModel, QByteArray, QDateTime, QEnum, QModelIndex,
-                            QObject, Qt, QUrl, Signal, Slot)
+                            QObject, Qt, QTimer, QUrl, Signal, Slot)
 from PySide6.QtQml import qmlRegisterSingletonInstance, qmlRegisterType
 
 URI = "org.kde.notificationmanager"
@@ -85,9 +85,12 @@ class Store(QObject):
     """The notifications and jobs the stand-in server holds."""
 
     rowsChanged = Signal()
+    settingsChanged = Signal()
 
     def __init__(self):
         super().__init__()
+        # Plasma's setting "Show low priority notifications", on by default.
+        self.low_priority_popups = True
         self.rows = []
         self.next_id = 1
         self.inhibited = False
@@ -95,11 +98,11 @@ class Store(QObject):
         self.invoked = []
 
     def notify(self, summary, app="Test", urgency=NORMAL, age_ms=0, body="", icon="", app_icon="",
-               desktop_entry="", notify_rc="", category="", default_action=False, actions=()):
+               desktop_entry="", notify_rc="", origin="", category="", default_action=False, actions=()):
         row = self._row(NOTIFICATION, summary=summary, applicationName=app, urgency=urgency,
                         created=QDateTime.currentDateTime().addMSecs(-age_ms), body=body, iconName=icon,
                         applicationIconName=app_icon, desktopEntry=desktop_entry, notifyRcName=notify_rc,
-                        category=category, hasDefaultAction=default_action, actionNames=list(actions))
+                        originName=origin, category=category, hasDefaultAction=default_action, actionNames=list(actions))
         self.rows.append(row)
         self.rowsChanged.emit()
         return row
@@ -125,6 +128,10 @@ class Store(QObject):
         self.rows.remove(row)
         self.rowsChanged.emit()
 
+    def expire(self, row):
+        """The popup is gone; Plasma keeps the notification in its history."""
+        self.update(row, expired=True)
+
     def _row(self, kind, **values):
         row = {
             "notificationId": self.next_id, "type": kind, "summary": "", "applicationName": "",
@@ -132,7 +139,7 @@ class Store(QObject):
             "addedDuringInhibition": self.inhibited, "jobState": STOPPED, "percentage": 0,
             "jobError": 0, "suspendable": False, "killable": False, "jobDetails": None,
             "body": "", "iconName": "", "applicationIconName": "", "notifyRcName": "", "category": "",
-            "hasDefaultAction": False, "actionNames": [],
+            "hasDefaultAction": False, "actionNames": [], "originName": "", "expired": False,
         }
         row.update(values)
         # Plasma marks all but critical notifications that come in under Do
@@ -182,6 +189,7 @@ class Notifications(QAbstractListModel):
         CategoryRole = Qt.UserRole + 17
         HasDefaultActionRole = Qt.UserRole + 18
         ActionNamesRole = Qt.UserRole + 19
+        OriginNameRole = Qt.UserRole + 20
 
     class JobState(IntEnum):
         JobStateStopped = STOPPED
@@ -222,14 +230,21 @@ class Notifications(QAbstractListModel):
         Roles.JobDetailsRole: "jobDetails", Roles.BodyRole: "body", Roles.IconNameRole: "iconName",
         Roles.ApplicationIconNameRole: "applicationIconName", Roles.NotifyRcNameRole: "notifyRcName",
         Roles.CategoryRole: "category", Roles.HasDefaultActionRole: "hasDefaultAction",
-        Roles.ActionNamesRole: "actionNames",
+        Roles.ActionNamesRole: "actionNames", Roles.OriginNameRole: "originName",
     }
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._values = {}
         self.shown = []
+        # Plasma's model is empty right after it is made, too: it fills once
+        # control is back in the event loop.
+        self.filled = False
         store.rowsChanged.connect(self.refilter)
+        QTimer.singleShot(0, self.fill)
+
+    def fill(self):
+        self.filled = True
         self.refilter()
 
     showNotifications = _setting("showNotifications", bool, True, settingsChanged)
@@ -247,7 +262,7 @@ class Notifications(QAbstractListModel):
     def _accepts(self, row):
         if row["type"] == JOB:
             return self.showJobs
-        if not self.showNotifications:
+        if not self.showNotifications or (row["expired"] and not self.showExpired):
             return False
         # Under Do Not Disturb the popups' urgencies leave out all but
         # critical ones; the ones that came in during it stay out after it
@@ -257,7 +272,7 @@ class Notifications(QAbstractListModel):
         return bool(row["urgency"] & self.urgencies)
 
     def refilter(self):
-        if not hasattr(self, "shown"):
+        if not getattr(self, "filled", False):
             return
         wanted = [row for row in store.rows if self._accepts(row)]
         # Rows that went away, then rows that came, then changes.
@@ -325,6 +340,10 @@ class Settings(QObject):
 
     changed = Signal()
 
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        store.settingsChanged.connect(self.changed)
+
     def _const(value, kind, notify=changed):
         return Property(kind, lambda self: value, notify=notify)
 
@@ -333,7 +352,7 @@ class Settings(QObject):
     doNotDisturbPopupWhitelistedApplications = _const([], list)
     doNotDisturbPopupWhitelistedServices = _const([], list)
     criticalPopupsInDoNotDisturbMode = _const(True, bool)
-    lowPriorityPopups = _const(False, bool)
+    lowPriorityPopups = Property(bool, lambda self: store.low_priority_popups, notify=changed)
 
 
 server = Server()

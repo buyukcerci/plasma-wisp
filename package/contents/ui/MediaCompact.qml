@@ -10,7 +10,7 @@ import QtQuick.Layouts
  * The collapsed music capsule: cover, title, bouncing bars and play/pause.
  * While a job runs too, a small chip shows its icon and percentage in place
  * of the bars; before a calendar event, the chip shows a calendar and how
- * long until it starts, and clicking it asks to join (chipClicked()).
+ * long until it starts.
  */
 ContentLayer {
     id: compact
@@ -23,12 +23,8 @@ ContentLayer {
     // calendar and countdown ("12 min"); no chip when empty.
     property string jobIcon: "folder"
     property string jobText
-    // The chip can be clicked (an event with a meeting link).
-    property bool chipClickable: false
-
 
     signal playPauseRequested()
-    signal chipClicked()
 
     RowLayout {
         anchors.fill: parent
@@ -88,21 +84,13 @@ ContentLayer {
                     textFormat: Text.PlainText
                 }
             }
-
-            MouseArea {
-                anchors.fill: parent
-                anchors.margins: -6
-                enabled: compact.chipClickable
-                cursorShape: Qt.PointingHandCursor
-                onClicked: compact.chipClicked()
-            }
         }
 
         IconButton {
             tone: compact.tone
             iconName: compact.playing ? "pause" : "play"
-            text: compact.playing ? qsTr("Pause") : qsTr("Play")
-            enabled: compact.canPlayPause
+            text: compact.playing ? i18nc("@action:button media", "Pause") : i18nc("@action:button media", "Play")
+            available: compact.canPlayPause
             onClicked: compact.playPauseRequested()
         }
     }

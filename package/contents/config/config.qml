@@ -14,7 +14,7 @@ ConfigModel {
     id: configModel
 
     ConfigCategory {
-        name: qsTr("General")
+        name: i18nc("@title settings page", "General")
         icon: "io.github.buyukcerci.plasmawisp"
         source: "ConfigGeneral.qml"
     }
@@ -34,7 +34,7 @@ ConfigModel {
             required property string configComponent
             required property string pluginId
 
-            name: qsTr("Calendars")
+            name: i18nc("@title settings page", "Calendars")
             icon: decoration
             source: configUi
             configUiModule: configModule

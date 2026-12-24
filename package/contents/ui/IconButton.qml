@@ -9,6 +9,10 @@ import QtQuick
  * A round button with an icon, 30 px by default, as in docs/mockup. Under
  * the pointer it lights up in the accent color, with a thin bright rim; its
  * other colors follow the wisp's mode (tone).
+ *
+ * One that can't be used (available false) is dimmed. It still takes its
+ * clicks: they would otherwise go to what lies under it, and pressing a grey
+ * "next" would bring the player's window up.
  */
 Item {
     id: button
@@ -18,16 +22,17 @@ Item {
     property string text
     property real size: 30
     property WispTone tone: WispTone {}
+    property bool available: true
 
     signal clicked()
 
     width: size
     height: size
-    opacity: enabled ? 1 : 0.4
+    opacity: available ? 1 : 0.4
 
-    Accessible.role: Accessible.Button
-    Accessible.name: button.text
-    Accessible.onPressAction: button.clicked()
+    MouseArea {
+        anchors.fill: parent
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -57,8 +62,13 @@ Item {
     MouseArea {
         id: mouseArea
         anchors.fill: parent
+        enabled: button.available
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: button.clicked()
+
+        Accessible.role: Accessible.Button
+        Accessible.name: button.text
+        Accessible.onPressAction: button.clicked()
     }
 }

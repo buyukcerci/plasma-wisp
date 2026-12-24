@@ -59,7 +59,7 @@ QtObject {
         delegate: ActivityItem {
             id: app
 
-            required property string desktopEntry
+            required desktopEntry
             required property int progress
             required property bool progressVisible
 
@@ -86,8 +86,8 @@ QtObject {
             // or cancelled, which the app shows itself.
             status: progressVisible ? "running" : (lastProgress >= 95 ? "done" : "gone")
             title: status === "done"
-                ? (browser ? qsTr("Download finished") : qsTr("Finished"))
-                : (browser ? qsTr("Downloading") : qsTr("In progress"))
+                ? (browser ? i18n("Download finished") : i18nc("an app's work", "Finished"))
+                : (browser ? i18n("Downloading") : i18nc("an app's work", "In progress"))
             // The app's name shows as the owner; no second line.
             detail: ""
             percent: status === "done" ? 100 : progress

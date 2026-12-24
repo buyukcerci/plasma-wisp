@@ -5,11 +5,13 @@
 
 The preview (tests/preview) runs the QML against stand-ins. This runs the
 same WispController with Plasma's own modules instead: the MPRIS model, the
-task model, KWindowSystem, Kirigami's ImageColors, layer-shell-qt and the
-plasmoid's own C++ module, inside a KWin with no screen (kwin_wayland
---virtual). Real windows are opened, maximized, minimized, sent to other
-desktops and closed through KWin's scripting, and pretend players publish
-tracks and covers over D-Bus as browsers and music players do.
+task model, the notification server, KWindowSystem, Kirigami's ImageColors,
+layer-shell-qt and the plasmoid's own C++ module, inside a KWin with no
+screen (kwin_wayland --virtual). Real windows are opened, maximized,
+minimized, sent to other desktops and closed through KWin's scripting;
+pretend players publish tracks and covers over D-Bus as browsers and music
+players do, and pretend apps send notifications, jobs and progress. Last, the
+installed widget itself is loaded with Plasma's plasmawindowed.
 
 Started by run.sh, which brings up the session bus and KWin. Needs Plasma 6,
 PySide6 built against the system's Qt, dbus-python and PyGObject; see
@@ -28,7 +30,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PySide6.QtCore import QEventLoop, QTimer, QUrl
+from PySide6.QtCore import QEventLoop, QProcess, QTimer, QUrl
 from PySide6.QtDBus import QDBusConnection, QDBusInterface
 from PySide6.QtGui import QColor, QGuiApplication, QImage
 from PySide6.QtQml import QQmlApplicationEngine, QQmlPropertyMap
@@ -38,6 +40,7 @@ import shiboken6
 HERE = Path(__file__).resolve().parent
 UI = HERE.parent.parent / "package" / "contents" / "ui"
 sys.path.insert(0, str(HERE.parent / "preview"))
+import i18n_stub  # noqa: E402
 from preview import GREY, ORANGE, PURPLE, TEAL, CoverServer, cover_hue, make_cover  # noqa: E402
 
 # Checks that fail today because of a bug still being fixed: name -> why.
@@ -123,12 +126,24 @@ class Players:
         process = subprocess.Popen(args, stdout=subprocess.PIPE, text=True)
         process.stdout.readline()
         self.processes[suffix] = process
+        # Plasma reads a new player's properties first. A change sent in that
+        # very moment can get lost there: its own player object then keeps the
+        # old title, whatever the wisp does.
+        wait(500)
         return process.pid
 
     def track(self, suffix, title, art="", status="Playing", artist="Lumen Coast"):
         control = QDBusInterface(f"org.mpris.MediaPlayer2.{suffix}", "/org/mpris/MediaPlayer2",
                                  "org.wisptest.Control", QDBusConnection.sessionBus())
         reply = control.call("SetTrack", title, artist, art, status)
+        if reply.errorMessage():
+            print(f"player {suffix}: {reply.errorMessage()}")
+
+    def track_and_volume(self, suffix, title, art, status, volume):
+        """Both in one message, as Plasma's browser integration sends them."""
+        control = QDBusInterface(f"org.mpris.MediaPlayer2.{suffix}", "/org/mpris/MediaPlayer2",
+                                 "org.wisptest.Control", QDBusConnection.sessionBus())
+        reply = control.call("SetAll", title, "Lumen Coast", art, status, float(volume))
         if reply.errorMessage():
             print(f"player {suffix}: {reply.errorMessage()}")
 
@@ -147,6 +162,35 @@ class Players:
     def stop_all(self):
         for suffix in list(self.processes):
             self.stop(suffix)
+
+
+class Apps:
+    """Pretend apps (fake_apps.py). The notification server is in this very
+    process, so it must keep running while it is talked to."""
+
+    def __init__(self):
+        self.process = QProcess()
+        self.process.setProcessChannelMode(QProcess.ProcessChannelMode.ForwardedErrorChannel)
+        self.process.start(sys.executable, [str(HERE / "fake_apps.py")])
+        self.heard = []
+        self.ready = self.hears("ready")
+
+    def hears(self, line, ms=5000):
+        """Whether it says this line (or one that starts with it), now or
+        soon; what it said until then is taken as read."""
+        def look():
+            while self.process.canReadLine():
+                self.heard.append(bytes(self.process.readLine().data()).decode().strip())
+            return any(said.startswith(line) for said in self.heard)
+        found = wait_for(look, ms)
+        self.last = next((said for said in self.heard if said.startswith(line)), "")
+        self.heard.clear()
+        return found
+
+    def tell(self, *command):
+        self.process.write((json.dumps(command) + "\n").encode())
+        if command[0] != "quit" and not self.hears("done"):
+            print(f"apps: no answer to {command}")
 
 
 def main():
@@ -168,11 +212,14 @@ def main():
     engine = QQmlApplicationEngine()
     warnings = []
     engine.warnings.connect(lambda ws: warnings.extend(w.toString() for w in ws))
+    i18n = i18n_stub.install(engine)
     bridge = QQmlPropertyMap()
     for key, value in (("loaded", False), ("windowVisible", False), ("windowWidth", 0), ("screen", ""),
                        ("zone", ""), ("tucked", False), ("inputWidth", 0.0), ("wispHeight", 0.0),
                        ("mediaActive", False), ("title", ""), ("artUrl", ""), ("playerName", ""),
                        ("accent", ""), ("windowRects", "[]"), ("showingDesktop", False), ("covers", "[]"),
+                       ("command", ""), ("titles", "[]"), ("serverRuns", False), ("notice", ""), ("newMail", 0),
+                       ("activities", "[]"), ("frames", 0),
                        ("pictureDir", str(work)), ("grabProbe", ""), ("grabProbeDone", False)):
         bridge.insert(key, value)
     engine.rootContext().setContextProperty("bridge", bridge)
@@ -185,6 +232,23 @@ def main():
 
     def value(key):
         return bridge.value(key)
+
+    commands = []
+
+    def host(command):
+        """Asks Host.qml for something (see its onCommandChanged)."""
+        commands.append(command)
+        bridge.insert("command", f"{len(commands)} {command}")
+        wait(300)
+
+    def titles_during(actions, ms=2000):
+        """The titles the capsule had from now until some time after these
+        actions, also the ones it had for a moment."""
+        before = len(json.loads(value("titles")))
+        now = value("title")
+        actions()
+        wait(ms)
+        return {now, *json.loads(value("titles"))[before:]}
 
     def picture():
         """What the wisp's window shows, a moment from now."""
@@ -295,28 +359,38 @@ def main():
     # A muted preview under the mouse on YouTube's home page: the integration
     # follows it and stays on it afterwards, while the browser's own player
     # stays on the music that is heard.
-    players.track("plasma-browser-integration", "Preview", server.url("orange.png"))
-    wait(1500)
-    check(wait_for(lambda: value("title") == "Live"), f"hover preview: the music stays ({value('title')!r})")
-    players.track("plasma-browser-integration", "Preview", server.url("orange.png"), "Paused")
-    wait(1500)
-    check(wait_for(lambda: value("title") == "Live"), f"preview over: still the music ({value('title')!r})")
+    wait(500)
+    seen = titles_during(lambda: players.track_and_volume(
+        "plasma-browser-integration", "Preview", server.url("orange.png"), "Playing", 0.0))
+    check(seen == {"Live"}, f"hover preview: the music stays all along ({seen})")
+    seen = titles_during(lambda: players.track_and_volume(
+        "plasma-browser-integration", "Preview", server.url("orange.png"), "Paused", 0.0))
+    check(seen == {"Live"}, f"preview over: still the music ({seen})")
+    players.volume("plasma-browser-integration", 1.0)
     players.track("plasma-browser-integration", "Live", server.url("teal.png"))
     check(wait_for(lambda: cover_shown(TEAL)[0]), f"the music's tab again: the integration's art ({cover_shown(TEAL)[1]})")
     # A muted preview (the integration reports volume 0) that the page also
     # names to the browser's own player, while the music goes on: the
     # capsule keeps the music, with its cover.
-    players.volume("plasma-browser-integration", 0.0)
-    players.track("plasma-browser-integration", "Preview", server.url("orange.png"))
-    players.track("chromium.instance4242", "Preview - YouTube", QUrl.fromLocalFile(str(covers / "grey.png")).toString())
-    wait(1500)
-    check(wait_for(lambda: value("title") == "Live" and cover_shown(TEAL)[0]),
-          f"muted preview named by both players: the music and its cover stay ({value('title')!r}, "
-          f"{cover_shown(TEAL)[1]})")
+    wait(500)
+    grey = QUrl.fromLocalFile(str(covers / "grey.png")).toString()
+    for preview, own_first in (("Preview", False), ("Second preview", False), ("Third preview", True)):
+        def named_by_both(preview=preview, own_first=own_first):
+            if own_first:
+                players.track("chromium.instance4242", f"{preview} - YouTube", grey)
+                wait(150)
+            players.track_and_volume("plasma-browser-integration", preview, server.url("orange.png"), "Playing", 0.0)
+            wait(150)
+            players.track("chromium.instance4242", f"{preview} - YouTube", grey)
+
+        seen = titles_during(named_by_both)
+        ok, why = cover_shown(TEAL)
+        check(ok and seen == {"Live"}, f"{preview} named by both players: the music and its cover stay all along "
+                                       f"({seen}, {why})")
     accent_check(TEAL, "muted preview: the accent stays the music's", "accent-preview")
-    players.track("plasma-browser-integration", "Preview", server.url("orange.png"), "Paused")
-    wait(1500)
-    check(wait_for(lambda: value("title") == "Live"), f"muted preview over: still the music ({value('title')!r})")
+    seen = titles_during(lambda: players.track_and_volume(
+        "plasma-browser-integration", "Third preview", server.url("orange.png"), "Paused", 0.0))
+    check(seen == {"Live"}, f"muted preview over: still the music ({seen})")
     players.volume("plasma-browser-integration", 1.0)
     players.track("chromium.instance4242", "Live", QUrl.fromLocalFile(str(covers / "grey.png")).toString())
     players.track("plasma-browser-integration", "Live", server.url("teal.png"))
@@ -324,6 +398,51 @@ def main():
           f"the music's tab plays aloud again: the integration ({cover_shown(TEAL)[1]})")
     players.stop_all()
     check(wait_for(lambda: not value("mediaActive"), 6000), "players gone: no capsule")
+
+    # Notifications, jobs and progress, through Plasma's notification server
+    # and the wisp's own listener.
+    apps = Apps()
+    check(apps.ready and wait_for(lambda: value("serverRuns")), "the notification server runs")
+
+    def activities():
+        return json.loads(value("activities"))
+
+    apps.tell("job", "org.kde.dolphin", "Copying")
+    apps.tell("update", {"destUrl": "file:///tmp", "totalFiles": 5})
+    check(wait_for(lambda: activities() == [["Copying", -1]]), f"a job that tells no percentage: none ({activities()})")
+    apps.tell("update", {"percent": 40})
+    apps.tell("progress", "org.kde.dolphin", 0.4, True)
+    apps.tell("progress", "firefox", 0.2, True)
+    check(wait_for(lambda: sorted(activities()) == [["Copying", 40], ["Downloading", 20]]),
+          f"the job, its app's own progress and a download: two rows ({activities()})")
+    apps.tell("progress", "org.kde.dolphin", 0, False)
+    apps.tell("end", 0)
+    check(wait_for(lambda: ["Done", 100] in activities()), f"the job is done ({activities()})")
+    apps.tell("notify", "New email notify", "New email notify", "From: Ay\u015fe <ayse@example.org>\nSubject: Lunch?\nIn: Inbox",
+              ["1", "Show mail\u2026", "2", "Delete"], {"x-kde-appname": "akonadi_newmailnotifier_agent"})
+    check(wait_for(lambda: value("notice").startswith("mail|Ay\u015fe")) and value("newMail") == 1,
+          f"KMail's notice: from whom ({value('notice')!r}, new mail {value('newMail')})")
+    host("popups-time-out")
+    host("click-notice")
+    check(apps.hears("invoked 1"), "clicked after its popup is gone: shows that mail")
+    apps.tell("notify", "Brave", "Mehmet Kaya", "Lunch?", ["default", "Open"],
+              {"desktop-entry": "brave-browser", "x-kde-origin-name": "mail.google.com"})
+    check(wait_for(lambda: value("notice") == "mail|Mehmet Kaya|Mehmet Kaya"),
+          f"Gmail in a browser tab: mail ({value('notice')!r})")
+    # One that leaves right after its first word only came to say that, as a
+    # script would, and its progress stays for a while. Not this one.
+    wait(2500)
+    apps.tell("quit")
+    check(wait_for(lambda: activities() == [], 8000), f"an app that quits takes its progress along ({activities()})")
+    apps = Apps()
+
+    def kwin_says(expression):
+        """The value of a JavaScript expression in KWin."""
+        kwin.run(f"""
+            const windows = workspace.windowList();
+            callDBus("org.wisptest.Apps", "/Apps", "org.wisptest.Apps", "Tell", JSON.stringify({expression}));
+        """)
+        return json.loads(apps.last.removeprefix("kwin ")) if apps.hears("kwin ", 1000) else None
 
     # Windows, through Plasma's task model, moved by KWin.
     kwin.run("if (workspace.desktops.length < 2) workspace.createDesktop(1, 'Two');")
@@ -340,6 +459,12 @@ def main():
     check(wait_for(lambda: looks() == "tucked"), f"restored: tucked ({looks()}; {windows_seen()})", "restore")
     kwin.on("Browser", "w.desktops = [workspace.desktops[1]];")
     check(wait_for(lambda: looks() == "line"), f"sent to desktop 2: the line ({looks()}; {windows_seen()})", "desk-send")
+    # Not while it is the active one: KWin takes that as attended to.
+    kwin.on("Browser", "workspace.activeWindow = null; w.demandsAttention = true;")
+    wait(1000)
+    demands = kwin_says("windows.find(w => w.caption === 'Browser').demandsAttention")
+    check(demands and looks() == "line", f"it demands attention there: still the line ({looks()}; {windows_seen()})")
+    kwin.on("Browser", "w.demandsAttention = false;")
     kwin.run("workspace.currentDesktop = workspace.desktops[1];")
     check(wait_for(lambda: looks() == "tucked"), f"followed to desktop 2: tucked ({looks()}; {windows_seen()})", "desk-follow")
     kwin.run("workspace.currentDesktop = workspace.desktops[0];")
@@ -354,14 +479,50 @@ def main():
     kwin.on("Browser", "w.setMaximize(false, false); w.frameGeometry = {x: 400, y: 400, width: 700, height: 400};")
     check(wait_for(lambda: looks() == "line"), f"moved lower down: the line ({looks()}; {windows_seen()})", "moved")
     kwin.on("Browser", "w.setMaximize(true, true);")
-    wait_for(lambda: looks() == "tucked")
+    check(wait_for(lambda: looks() == "tucked"), f"maximized again: tucked ({looks()}; {windows_seen()})", "max-again")
+    # Making room for the wisp, and no more. With no graphics device KWin
+    # asks no window for frames, and there is nothing to see.
+    before = value("frames")
+    host("under-window 2")
+    wait(1000)
+    if value("frames") > before:
+        host("under-window 1")
+        top = kwin_says("windows.find(w => w.caption === 'Browser').frameGeometry.y")
+        check(top == 56, f"make room: the maximized window starts below the wisp at once ({top})")
+    else:
+        print("skip make room: no frames here")
+    host("under-window 0")
     browser.terminate()
     browser.wait()
     check(wait_for(lambda: looks() == "line"), f"closed: the line ({looks()}; {windows_seen()})", "closed")
     shot("07-closed")
 
-    qml_warnings = [w for w in warnings if "missing.png" not in w]
-    for w in qml_warnings:
+    # The widget itself: main.qml, with Plasma's Plasmoid and its settings.
+    # An error in it, Plasma tells in the log.
+    widget = QProcess()
+    widget.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+    widget.start("plasmawindowed", ["io.github.buyukcerci.plasmawisp"])
+    said = []
+
+    def surfaces():
+        """The wisp's surfaces of that process, from KWin."""
+        said.append(bytes(widget.readAll().data()).decode(errors="replace"))
+        return kwin_says(f"windows.filter(w => w.pid === {widget.processId()} && w.layer > 2).length")
+
+    check(wait_for(lambda: surfaces() == 1, 3000), "the installed widget opens its wisp")
+    wait(1000)
+    said.append(bytes(widget.readAll().data()).decode(errors="replace"))
+    errors = [line for line in "".join(said).splitlines()
+              if "plasmawisp" in line and not line.startswith("qml: plasma-wisp:")]
+    check(not errors and widget.state() == QProcess.ProcessState.Running, "and says nothing of errors")
+    for line in errors:
+        print("     ", line)
+    widget.terminate()
+    widget.waitForFinished(3000)
+    apps.tell("quit")
+
+    check(not warnings, "no QML warnings with the real modules")
+    for w in warnings:
         print("QML warning:", w)
     print(f"\nPictures in {out}")
     shutil.rmtree(work, ignore_errors=True)

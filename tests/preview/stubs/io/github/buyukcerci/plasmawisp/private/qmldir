@@ -1,5 +1,8 @@
 module io.github.buyukcerci.plasmawisp.private
 InputRegion 1.0 InputRegion.qml
+WindowKeeper 1.0 WindowKeeper.qml
+ClockWatch 1.0 ClockWatch.qml
+singleton ClockTest 1.0 ClockTest.qml
 singleton ProcessInfo 1.0 ProcessInfo.qml
 LauncherEntries 1.0 LauncherEntries.qml
 singleton LauncherTest 1.0 LauncherTest.qml

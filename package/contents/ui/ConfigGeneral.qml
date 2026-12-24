@@ -58,11 +58,10 @@ KCM.SimpleKCM {
         return false;
     }
 
-    // KMail's new-mail notifier settings that a click needs to open the
-    // mail itself; read when the page opens and with Check Again.
+    // KMail's new-mail notifier setting that a click needs to open the mail
+    // itself; read when the page opens and with Check Again.
     property var mailNotifier: Private.MailNotifierSettings.read()
-    readonly property bool kmailClickLimited: mailNoticesBox.checked && mailNotifier.kmail
-        && !(mailNotifier.showButtons && mailNotifier.keepNotification)
+    readonly property bool kmailClickLimited: mailNoticesBox.checked && mailNotifier.kmail && !mailNotifier.showButtons
 
     PlasmaCalendar.EventPluginsManager {
         id: calendarPlugins
@@ -71,124 +70,140 @@ KCM.SimpleKCM {
     Kirigami.FormLayout {
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: qsTr("Placement")
+            Kirigami.FormData.label: i18n("Placement")
         }
 
         QQC2.ComboBox {
-            Kirigami.FormData.label: qsTr("Position:")
-            model: [qsTr("Top center"), qsTr("Top left"), qsTr("Top right"), qsTr("Bottom center")]
+            Kirigami.FormData.label: i18n("Position:")
+            model: [i18n("Top center"), i18n("Top left"), i18n("Top right"), i18n("Bottom center")]
             currentIndex: page.cfg_position
             onActivated: index => page.cfg_position = index
         }
 
         RowLayout {
-            Kirigami.FormData.label: qsTr("Distance from the edge:")
+            id: edgeOffsetBoxRow
+            Kirigami.FormData.label: i18n("Distance from the edge:")
+            Kirigami.FormData.buddyFor: edgeOffsetBox
             QQC2.SpinBox {
                 id: edgeOffsetBox
+                Accessible.name: edgeOffsetBoxRow.Kirigami.FormData.label
                 from: 0
                 to: 300
                 editable: true
             }
             QQC2.Label {
-                text: qsTr("px")
+                text: i18n("px")
             }
         }
 
         QQC2.ComboBox {
             id: underWindowBox
-            Kirigami.FormData.label: qsTr("Over windows:")
-            model: [qsTr("Step aside, come out when something happens"), qsTr("Make room, as a panel does"),
-                    qsTr("Stay on top of them")]
+            Kirigami.FormData.label: i18n("Over windows:")
+            model: [i18n("Step aside, come out when something happens"), i18n("Make room, as a panel does"),
+                    i18n("Stay on top of them")]
             currentIndex: page.cfg_underWindow
             onActivated: index => page.cfg_underWindow = index
         }
 
         QQC2.Label {
             Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             color: Kirigami.Theme.disabledTextColor
             text: underWindowBox.currentIndex === 0
-                ? qsTr("When a window's tabs or title bar lie under the wisp, it tucks away as a slim line that clicks pass through. A keyboard shortcut (Keyboard Shortcuts page) brings it out.")
+                ? i18n("When a window's tabs or title bar lie under the wisp, it tucks away as a slim line that clicks pass through. A keyboard shortcut (Keyboard Shortcuts page) brings it out.")
                 : underWindowBox.currentIndex === 1
-                ? qsTr("Maximized windows start below the wisp. Only at the top or bottom center; in a corner it steps aside instead.")
-                : qsTr("The wisp stays over windows and may cover their tabs.")
+                ? i18n("Maximized windows start below the wisp. Only at the top or bottom center; in a corner it steps aside instead.")
+                : i18n("The wisp stays over windows and may cover their tabs.")
         }
 
         QQC2.CheckBox {
             id: hideOnFullScreenBox
-            Kirigami.FormData.label: qsTr("Full screen:")
-            text: qsTr("Hide while a full-screen window is active")
+            Kirigami.FormData.label: i18n("Full screen:")
+            text: i18n("Hide while a full-screen window is active")
         }
 
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: qsTr("Size")
+            Kirigami.FormData.label: i18n("Size")
         }
 
         RowLayout {
-            Kirigami.FormData.label: qsTr("Capsule size:")
+            id: sizeBoxRow
+            Kirigami.FormData.label: i18n("Capsule size:")
+            Kirigami.FormData.buddyFor: sizeBox
             QQC2.SpinBox {
                 id: sizeBox
+                Accessible.name: sizeBoxRow.Kirigami.FormData.label
                 from: 50
                 to: 200
                 stepSize: 10
                 editable: true
             }
             QQC2.Label {
-                text: qsTr("%")
+                text: i18n("%")
             }
         }
 
         RowLayout {
-            Kirigami.FormData.label: qsTr("Line length:")
+            id: lineLengthBoxRow
+            Kirigami.FormData.label: i18n("Line length:")
+            Kirigami.FormData.buddyFor: lineLengthBox
             QQC2.SpinBox {
                 id: lineLengthBox
+                Accessible.name: lineLengthBoxRow.Kirigami.FormData.label
                 from: 40
                 to: 600
                 stepSize: 10
                 editable: true
             }
             QQC2.Label {
-                text: qsTr("px")
+                text: i18n("px")
             }
         }
 
         RowLayout {
-            Kirigami.FormData.label: qsTr("Line thickness:")
+            id: lineThicknessBoxRow
+            Kirigami.FormData.label: i18n("Line thickness:")
+            Kirigami.FormData.buddyFor: lineThicknessBox
             QQC2.SpinBox {
                 id: lineThicknessBox
+                Accessible.name: lineThicknessBoxRow.Kirigami.FormData.label
                 from: 1
                 to: 16
                 editable: true
             }
             QQC2.Label {
-                text: qsTr("px")
+                text: i18n("px")
             }
         }
 
         QQC2.CheckBox {
             id: hideIdleLineBox
-            Kirigami.FormData.label: qsTr("When idle:")
-            text: qsTr("Hide the line, show only when something happens")
+            Kirigami.FormData.label: i18n("When idle:")
+            text: i18n("Hide the line, show only when something happens")
         }
 
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: qsTr("Look")
+            Kirigami.FormData.label: i18n("Look")
         }
 
         QQC2.ComboBox {
-            Kirigami.FormData.label: qsTr("Theme:")
-            model: [qsTr("Automatic (follow the color scheme)"), qsTr("Light"), qsTr("Dark")]
+            Kirigami.FormData.label: i18n("Theme:")
+            model: [i18n("Automatic (follow the color scheme)"), i18n("Light"), i18n("Dark")]
             currentIndex: page.cfg_colorMode
             onActivated: index => page.cfg_colorMode = index
         }
 
         RowLayout {
-            Kirigami.FormData.label: qsTr("Glow:")
+            id: glowSliderRow
+            Kirigami.FormData.label: i18n("Glow:")
+            Kirigami.FormData.buddyFor: glowSlider
             QQC2.Slider {
                 id: glowSlider
+                Accessible.name: glowSliderRow.Kirigami.FormData.label
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 10
                 from: 0
                 to: 150
@@ -198,7 +213,7 @@ KCM.SimpleKCM {
                 onMoved: page.cfg_glowPercent = Math.round(value)
             }
             QQC2.Label {
-                text: glowSlider.value === 0 ? qsTr("Off") : qsTr("%1%").arg(Math.round(glowSlider.value))
+                text: glowSlider.value === 0 ? i18n("Off") : i18nc("a percentage", "%1%", Math.round(glowSlider.value))
             }
         }
 
@@ -207,16 +222,16 @@ KCM.SimpleKCM {
         }
 
         QQC2.RadioButton {
-            Kirigami.FormData.label: qsTr("Accent color:")
+            Kirigami.FormData.label: i18n("Accent color:")
             QQC2.ButtonGroup.group: accentGroup
-            text: qsTr("From the cover art, else the system's")
+            text: i18n("From the cover art, else the system's")
             checked: page.cfg_accentSource === 0
             onToggled: if (checked) page.cfg_accentSource = 0
         }
 
         QQC2.RadioButton {
             QQC2.ButtonGroup.group: accentGroup
-            text: qsTr("System accent color")
+            text: i18n("System accent color")
             checked: page.cfg_accentSource === 1
             onToggled: if (checked) page.cfg_accentSource = 1
         }
@@ -224,7 +239,7 @@ KCM.SimpleKCM {
         RowLayout {
             QQC2.RadioButton {
                 QQC2.ButtonGroup.group: accentGroup
-                text: qsTr("Custom:")
+                text: i18n("Custom:")
                 checked: page.cfg_accentSource === 2
                 onToggled: if (checked) page.cfg_accentSource = 2
             }
@@ -237,46 +252,49 @@ KCM.SimpleKCM {
 
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: qsTr("Activity")
+            Kirigami.FormData.label: i18n("Activity")
         }
 
         QQC2.CheckBox {
             id: showMediaBox
-            Kirigami.FormData.label: qsTr("Show:")
-            text: qsTr("Music and videos")
+            Kirigami.FormData.label: i18n("Show:")
+            text: i18n("Music and videos")
         }
 
         QQC2.CheckBox {
             id: showJobsBox
-            text: qsTr("File copies and other jobs")
+            text: i18n("File copies and other jobs")
         }
 
         QQC2.CheckBox {
             id: showDownloadsBox
-            text: qsTr("Downloads and other app progress")
+            text: i18n("Downloads and other app progress")
         }
 
         QQC2.CheckBox {
             id: notificationGlowBox
-            text: qsTr("A glow when a notification pops up")
+            text: i18n("A glow when a notification pops up")
         }
 
         QQC2.CheckBox {
             id: notificationSummaryBox
-            text: qsTr("A short summary of the notification")
+            text: i18n("A short summary of the notification")
         }
 
         RowLayout {
-            Kirigami.FormData.label: qsTr("Summary stays for:")
+            id: notificationSecondsBoxRow
+            Kirigami.FormData.label: i18n("Summary stays for:")
+            Kirigami.FormData.buddyFor: notificationSecondsBox
             enabled: notificationSummaryBox.checked
             QQC2.SpinBox {
                 id: notificationSecondsBox
+                Accessible.name: notificationSecondsBoxRow.Kirigami.FormData.label
                 from: 1
                 to: 30
                 editable: true
             }
             QQC2.Label {
-                text: qsTr("seconds")
+                text: i18n("seconds")
             }
         }
 
@@ -300,15 +318,15 @@ KCM.SimpleKCM {
 
             function label(seconds: int): string {
                 if (seconds === 0) {
-                    return qsTr("Stays until it stops");
+                    return i18n("Stays until it stops");
                 }
                 if (seconds % 60 !== 0) {
-                    return qsTr("Goes after %1 seconds").arg(seconds);
+                    return i18np("Goes after 1 second", "Goes after %1 seconds", seconds);
                 }
-                return seconds === 60 ? qsTr("Goes after 1 minute") : qsTr("Goes after %1 minutes").arg(seconds / 60);
+                return i18np("Goes after 1 minute", "Goes after %1 minutes", seconds / 60);
             }
 
-            Kirigami.FormData.label: qsTr("Paused media:")
+            Kirigami.FormData.label: i18n("Paused media:")
             enabled: showMediaBox.checked
             model: delays.map(seconds => label(seconds))
             currentIndex: Math.max(0, delays.indexOf(page.cfg_pauseHideDelay))
@@ -326,26 +344,29 @@ KCM.SimpleKCM {
 
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: qsTr("Calendar and mail")
+            Kirigami.FormData.label: i18n("Calendar and mail")
         }
 
         QQC2.CheckBox {
             id: calendarEventsBox
-            Kirigami.FormData.label: qsTr("Calendar:")
-            text: qsTr("Show the next event before it starts")
+            Kirigami.FormData.label: i18n("Calendar:")
+            text: i18n("Show the next event before it starts")
         }
 
         RowLayout {
-            Kirigami.FormData.label: qsTr("Show it:")
+            id: calendarLeadBoxRow
+            Kirigami.FormData.label: i18n("Show it:")
+            Kirigami.FormData.buddyFor: calendarLeadBox
             enabled: calendarEventsBox.checked
             QQC2.SpinBox {
                 id: calendarLeadBox
+                Accessible.name: calendarLeadBoxRow.Kirigami.FormData.label
                 from: 1
                 to: 60
                 editable: true
             }
             QQC2.Label {
-                text: qsTr("minutes before")
+                text: i18n("minutes before")
             }
         }
 
@@ -356,15 +377,15 @@ KCM.SimpleKCM {
             font: Kirigami.Theme.smallFont
             color: page.pimEventsInstalled ? Kirigami.Theme.disabledTextColor : Kirigami.Theme.neutralTextColor
             text: page.pimEventsInstalled
-                ? qsTr("Events come from the calendars of KDE's PIM apps: add your Google or other account in Merkuro Calendar or KOrganizer, then tick the calendars on the Calendars page here. The wisp never signs in to Google itself.")
-                : qsTr("Needs Plasma's calendar add-on for KDE's PIM apps (the kdepim-addons package) and an account in Merkuro Calendar or KOrganizer.")
+                ? i18n("Events come from the calendars of KDE's PIM apps: add your Google or other account in Merkuro Calendar or KOrganizer, then tick the calendars on the Calendars page here. The wisp never signs in to Google itself.")
+                : i18n("Needs Plasma's calendar add-on for KDE's PIM apps (the kdepim-addons package) and an account in Merkuro Calendar or KOrganizer.")
         }
 
         QQC2.CheckBox {
             id: mailNoticesBox
-            Kirigami.FormData.label: qsTr("Mail:")
+            Kirigami.FormData.label: i18n("Mail:")
             enabled: notificationSummaryBox.checked
-            text: qsTr("Show new mail with its sender and subject")
+            text: i18n("Show new mail with its sender and subject")
         }
 
         QQC2.Label {
@@ -373,7 +394,7 @@ KCM.SimpleKCM {
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             color: Kirigami.Theme.disabledTextColor
-            text: qsTr("Works with the new-mail notifications of KMail, Thunderbird and other mail apps, and of Gmail open in a browser tab with its notifications on.")
+            text: i18n("Works with the new-mail notifications of KMail, Thunderbird and other mail apps, and of Gmail open in a browser tab with its notifications on.")
         }
 
         Kirigami.InlineMessage {
@@ -381,10 +402,10 @@ KCM.SimpleKCM {
             Layout.maximumWidth: Kirigami.Units.gridUnit * 24
             visible: page.kmailClickLimited
             type: Kirigami.MessageType.Warning
-            text: qsTr("For a click on a KMail notice to open that mail, turn on both \"Show Action Buttons\" and \"Keep Persistent Notification\" in KMail: Settings → Configure KMail → Accounts → Receiving → Other Actions…. Until then a click only brings KMail forward.")
+            text: i18n("For a click on a KMail notice to open that mail, turn on \"Show Action Buttons\" in KMail: Settings → Configure KMail → Accounts → Receiving → Other Actions…. Until then a click only brings KMail forward.")
             actions: [
                 Kirigami.Action {
-                    text: qsTr("Check Again")
+                    text: i18n("Check Again")
                     icon.name: "view-refresh"
                     onTriggered: page.mailNotifier = Private.MailNotifierSettings.read()
                 }
@@ -393,11 +414,12 @@ KCM.SimpleKCM {
 
         QQC2.Label {
             Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
             Layout.topMargin: Kirigami.Units.largeSpacing
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             color: Kirigami.Theme.disabledTextColor
-            text: qsTr("Changes show on the wisp as soon as you press Apply. Right-click the wisp to open these settings again.")
+            text: i18n("Changes show on the wisp as soon as you press Apply. Right-click the wisp to open these settings again.")
         }
     }
 }

@@ -7,6 +7,7 @@ What the wisp costs, and how to measure it on a real Plasma session.
 | State | Redraws | Notes |
 |---|---|---|
 | Idle line | none | The glows are static layers; nothing runs. |
+| Tucked under a window | none | The slim line, also while music plays or a job runs. |
 | Music paused or stopped | none | |
 | Music playing, capsule | 30 a second | The bar meter steps 30 times a second (`EqBars.qml`), whatever the screen's refresh rate. |
 | Music playing, expanded | 30 a second | The same meter, and the track position once a second. |
@@ -18,8 +19,14 @@ What the wisp costs, and how to measure it on a real Plasma session.
 
 Polling: none. The sources listen to Plasma's models (MPRIS, task manager,
 notifications) and to D-Bus signals (Unity launcher progress). The task
-manager is looked at again only when a window's title, app or process
-changes, and only while music plays.
+manager is looked at again only when something changes there: while music
+plays, a window's title, app or process, to know the player's window; and
+in any case the active window, and windows that open, close, are minimized
+or go full screen, to know whether one covers the wisp. With **Over
+windows** set to step aside, that includes each step of a window being moved
+or resized; the wisp only draws when the answer changes. With calendar events
+on, one timer waits for the next change, and the system tells when its clock
+was set or it woke from sleep.
 
 Measured in the preview (`tests/preview`, Xvfb, software rendering), the
 wisp's QML adds about 20 to 40 MB to the process, and it stays flat over 40

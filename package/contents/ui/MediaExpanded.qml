@@ -138,23 +138,23 @@ ContentLayer {
                 tone: expanded.tone
                 iconName: "previous"
                 iconSize: 13
-                text: qsTr("Previous track")
-                enabled: expanded.canPrevious
+                text: i18nc("@action:button media", "Previous track")
+                available: expanded.canPrevious
                 onClicked: expanded.previousRequested()
             }
             IconButton {
                 tone: expanded.tone
                 iconName: expanded.playing ? "pause" : "play"
-                text: expanded.playing ? qsTr("Pause") : qsTr("Play")
-                enabled: expanded.canPlayPause
+                text: expanded.playing ? i18nc("@action:button media", "Pause") : i18nc("@action:button media", "Play")
+                available: expanded.canPlayPause
                 onClicked: expanded.playPauseRequested()
             }
             IconButton {
                 tone: expanded.tone
                 iconName: "next"
                 iconSize: 13
-                text: qsTr("Next track")
-                enabled: expanded.canNext
+                text: i18nc("@action:button media", "Next track")
+                available: expanded.canNext
                 onClicked: expanded.nextRequested()
             }
         }

@@ -31,6 +31,7 @@ QtObject {
     // desktopEntry, summary and body, the last two as plain text on one
     // line; and kind: "mail" for new mail (with sender, subject and count,
     // see Format.classified()), "event" for a calendar reminder, else "".
+    // originName is the site a browser shows a notification for.
     signal arrived(var notice)
 
     // Notifications older than this when they show up in the model are not
@@ -61,47 +62,65 @@ QtObject {
         const rawBody = String(value(NotificationManager.Notifications.BodyRole) || "");
         return Format.classified({
             id: value(NotificationManager.Notifications.IdRole),
-            hasDefaultAction: Boolean(value(NotificationManager.Notifications.HasDefaultActionRole)),
-            actions: Array.from(value(NotificationManager.Notifications.ActionNamesRole) || []).map(String),
             appName: String(value(NotificationManager.Notifications.ApplicationNameRole) || ""),
             iconName: String(value(NotificationManager.Notifications.IconNameRole)
                              || value(NotificationManager.Notifications.ApplicationIconNameRole) || ""),
             desktopEntry: String(value(NotificationManager.Notifications.DesktopEntryRole) || ""),
             notifyRcName: String(value(NotificationManager.Notifications.NotifyRcNameRole) || ""),
+            originName: String(value(NotificationManager.Notifications.OriginNameRole) || ""),
             category: String(value(NotificationManager.Notifications.CategoryRole) || ""),
-            summary: Format.plain(value(NotificationManager.Notifications.SummaryRole)),
+            // Plain text, unlike the body.
+            summary: Format.oneLine(value(NotificationManager.Notifications.SummaryRole)),
             body: Format.plain(rawBody),
             lines: Format.lines(rawBody),
         });
     }
 
-    // Does what clicking the notification's popup does, for a notification
-    // that is still up: KDE's mail notifier's "Show mail" button (its first
-    // one, there when "Show Action Buttons" is on in KMail), else the
-    // notification's default action, which opens the mail, event or browser
-    // tab it is about. False if there is none, or it is gone.
+    // Does what clicking the notification's popup does: KDE's mail notifier's
+    // "Show mail" button (its first one, there when "Show Action Buttons" is
+    // on in KMail), else the notification's default action, which opens the
+    // mail, event or browser tab it is about. Works for as long as Plasma
+    // keeps the notification: one with actions stays in its history after
+    // the popup is gone, and its actions still work. False if there is none,
+    // or it is gone.
     function activate(notice: var): bool {
-        const popups = model.objectAt(0);
-        if (!popups || notice?.id === undefined || notice?.id === null) {
+        const all = everything.object;
+        if (!all || notice?.id === undefined || notice?.id === null) {
             return false;
         }
-        for (let row = 0; row < popups.rowCount(); ++row) {
-            const index = popups.index(row, 0);
-            if (popups.data(index, NotificationManager.Notifications.IdRole) !== notice.id) {
+        for (let row = 0; row < all.rowCount(); ++row) {
+            const index = all.index(row, 0);
+            if (all.data(index, NotificationManager.Notifications.IdRole) !== notice.id) {
                 continue;
             }
-            const mailNotifier = /newmailnotifier/i.test(notice.notifyRcName + " " + notice.desktopEntry);
-            if (mailNotifier && notice.actions.length > 0) {
-                popups.invokeAction(index, notice.actions[0], NotificationManager.Notifications.Close);
+            const actions = Array.from(all.data(index, NotificationManager.Notifications.ActionNamesRole) || []).map(String);
+            if (Format.isKdeMailNotifier(notice) && actions.length > 0) {
+                all.invokeAction(index, actions[0], NotificationManager.Notifications.Close);
                 return true;
             }
-            if (notice.hasDefaultAction) {
-                popups.invokeDefaultAction(index, NotificationManager.Notifications.Close);
+            if (all.data(index, NotificationManager.Notifications.HasDefaultActionRole)) {
+                all.invokeDefaultAction(index, NotificationManager.Notifications.Close);
                 return true;
             }
             return false;
         }
         return false;
+    }
+
+    // All that Plasma keeps, for activate(): the popups' own model drops the
+    // ones whose popup timed out. It stands by, since a new model fills only
+    // some time after it is made.
+    property Instantiator everything: Instantiator {
+        active: pulse.model.active
+        delegate: NotificationManager.Notifications {
+            showJobs: false
+            showExpired: true
+            showDismissed: true
+            showAddedDuringInhibition: true
+            groupMode: NotificationManager.Notifications.GroupDisabled
+            urgencies: NotificationManager.Notifications.LowUrgency | NotificationManager.Notifications.NormalUrgency
+                | NotificationManager.Notifications.CriticalUrgency
+        }
     }
 
     property NotificationManager.Settings settings: NotificationManager.Settings {}

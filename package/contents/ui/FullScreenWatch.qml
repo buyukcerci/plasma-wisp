@@ -70,13 +70,26 @@ QtObject {
     // The shown windows on the wisp's screen, as { x, y, width, height }.
     property var windowRects: []
 
+    // The current desktop on the wisp's screen: KWin can keep a current
+    // desktop for each screen, in the versions of Plasma that have
+    // currentDesktopByScreenGeometry().
+    property var currentDesktop: desktopInfo.currentDesktop
+
+    function updateDesktop(): void {
+        const onScreen = screenGeometry.width > 0 && typeof desktopInfo.currentDesktopByScreenGeometry === "function"
+            ? desktopInfo.currentDesktopByScreenGeometry(screenGeometry) : undefined;
+        currentDesktop = onScreen || desktopInfo.currentDesktop;
+        Qt.callLater(update);
+    }
+
     // The roles update() reads. Moves and resizes count only while it looks
     // for windows under the wisp, which a window dragged there can be.
     readonly property var watchedRoles: [TaskManager.AbstractTasksModel.IsActive,
         TaskManager.AbstractTasksModel.IsFullScreen, TaskManager.AbstractTasksModel.IsMinimized,
         TaskManager.AbstractTasksModel.ScreenGeometry].concat(watchCovered
         ? [TaskManager.AbstractTasksModel.Geometry, TaskManager.AbstractTasksModel.IsMaximized,
-           TaskManager.AbstractTasksModel.IsWindow]
+           TaskManager.AbstractTasksModel.IsWindow, TaskManager.AbstractTasksModel.VirtualDesktops,
+           TaskManager.AbstractTasksModel.IsOnAllVirtualDesktops, TaskManager.AbstractTasksModel.Activities]
         : [])
 
     function update(): void {
@@ -103,7 +116,8 @@ QtObject {
         for (let row = 0; row < count; ++row) {
             const index = tasks.index(row, 0);
             if (tasks.data(index, TaskManager.AbstractTasksModel.IsWindow) !== true
-                    || tasks.data(index, TaskManager.AbstractTasksModel.IsMinimized) === true) {
+                    || tasks.data(index, TaskManager.AbstractTasksModel.IsMinimized) === true
+                    || !isHere(index)) {
                 continue;
             }
             const geometry = tasks.data(index, TaskManager.AbstractTasksModel.Geometry);
@@ -130,6 +144,19 @@ QtObject {
         }
     }
 
+    // Whether a window is on the current desktop and activity. The task
+    // model lets one that demands attention through its filters wherever it
+    // is, for the task manager to show.
+    function isHere(index: var): bool {
+        const among = (list, current) => {
+            const names = Array.from(list || []).map(String);
+            return names.length === 0 || !current || names.includes(String(current));
+        };
+        return (tasks.data(index, TaskManager.AbstractTasksModel.IsOnAllVirtualDesktops) === true
+                || among(tasks.data(index, TaskManager.AbstractTasksModel.VirtualDesktops), currentDesktop))
+            && among(tasks.data(index, TaskManager.AbstractTasksModel.Activities), activityInfo.currentActivity);
+    }
+
     // Whether a window's screen (its geometry) is the wisp's.
     function onWispScreen(geometry: var): bool {
         if (!geometry || geometry.width <= 0 || screenGeometry.width <= 0) {
@@ -143,10 +170,25 @@ QtObject {
 
     onEnabledChanged: update()
     onWatchCoveredChanged: update()
-    onScreenGeometryChanged: update()
+    onScreenGeometryChanged: {
+        updateDesktop();
+        update();
+    }
 
     property TaskManager.VirtualDesktopInfo desktopInfo: TaskManager.VirtualDesktopInfo {}
-    property TaskManager.ActivityInfo activityInfo: TaskManager.ActivityInfo {}
+    property Connections desktopChanges: Connections {
+        target: watch.desktopInfo
+        ignoreUnknownSignals: true
+        function onCurrentDesktopChanged(): void {
+            watch.updateDesktop();
+        }
+        function onCurrentDesktopForScreenChanged(): void {
+            watch.updateDesktop();
+        }
+    }
+    property TaskManager.ActivityInfo activityInfo: TaskManager.ActivityInfo {
+        onCurrentActivityChanged: Qt.callLater(watch.update)
+    }
 
     // Only the windows on the current desktop and activity: the active
     // window is always one of them, and the others cannot be under the wisp.
@@ -155,7 +197,7 @@ QtObject {
         filterByVirtualDesktop: true
         filterByScreen: false
         filterByActivity: true
-        virtualDesktop: watch.desktopInfo.currentDesktop
+        virtualDesktop: watch.currentDesktop
         activity: watch.activityInfo.currentActivity
 
         onActiveTaskChanged: Qt.callLater(watch.update)

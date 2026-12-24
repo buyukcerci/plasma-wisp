@@ -5,9 +5,18 @@
 
 #include "localfiles.h"
 
-#include <QFileInfo>
+#include <KIO/StatJob>
 
-bool LocalFiles::isFolder(const QUrl &url) const
+void LocalFiles::findFolder(const QUrl &url, const QJSValue &callback)
 {
-    return url.isLocalFile() && QFileInfo(url.toLocalFile()).isDir();
+    if (!url.isLocalFile() || !callback.isCallable()) {
+        return;
+    }
+    // Resolving links: without that, a link to a folder is no folder.
+    KIO::StatJob *job = KIO::stat(url, KIO::StatJob::DestinationSide, KIO::StatBasic | KIO::StatResolveSymlink, KIO::HideProgressInfo);
+    connect(job, &KJob::result, this, [url, callback, job] {
+        const bool folder = !job->error() && job->statResult().isDir();
+        const QUrl found = folder ? url : url.adjusted(QUrl::StripTrailingSlash).adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+        callback.call({QJSValue(found.toString())});
+    });
 }

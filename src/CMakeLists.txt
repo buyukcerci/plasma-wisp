@@ -13,6 +13,8 @@ target_sources(plasmawispprivate PRIVATE
     applauncher.h
     browserplayer.cpp
     browserplayer.h
+    clockwatch.cpp
+    clockwatch.h
     inputregion.cpp
     inputregion.h
     launcherentries.cpp
@@ -23,12 +25,15 @@ target_sources(plasmawispprivate PRIVATE
     mailnotifiersettings.h
     processinfo.cpp
     processinfo.h
+    windowkeeper.cpp
+    windowkeeper.h
 )
 
 target_link_libraries(plasmawispprivate PRIVATE
     Qt::DBus
     Qt::Gui
     Qt::Qml
+    KF6::KIOCore
     KF6::KIOGui
     KF6::Service
 )

@@ -51,6 +51,10 @@ Window {
     property bool makeRoom: false
     // Tucked out of the way of a window under it (see Wisp.tucked).
     property bool tucked: false
+    // Plasma's Corona, which knows the primary screen; may be null.
+    property QtObject corona: null
+    // Off: no window at all, as when the widget is being removed.
+    property bool up: true
     // How far panels keep windows from the top and bottom screen edges, for
     // where the wisp sits on screen (zone).
     property int topInset: 0
@@ -61,16 +65,19 @@ Window {
     readonly property int reservedSize: makeRoom && canMakeRoom
         ? edgeOffset + Math.ceil(40 * sizeScale) + 6 : 0
 
-    // Where the capsule sits on screen, in the coordinates of all screens
-    // together, with a little room round it: windows that reach into it are
-    // under the wisp.
+    // The idle line's length on screen.
+    readonly property real lineLength: wisp.lineLength * sizeScale
+
+    // Where the capsule and the line sit on screen, in the coordinates of all
+    // screens together, with a little room round them: windows that reach
+    // into it are under the wisp.
     readonly property rect zone: {
         const g = screenGeometry;
         if (g.width <= 0) {
             return Qt.rect(0, 0, 0, 0);
         }
         const s = sizeScale;
-        const w = Math.ceil(380 * s) + 16;
+        const w = Math.ceil(Math.max(380 * s, lineLength)) + 16;
         const h = edgeOffset + Math.ceil(40 * s) + 6;
         const x = atLeft ? g.x + sideMargin - 8
             : atRight ? g.x + g.width - sideMargin - w + 8
@@ -101,8 +108,9 @@ Window {
     }
 
     // Room for the largest wisp, the list of three activities (420 x 260),
-    // plus its glow, and the distance from the edge.
-    width: Math.ceil(480 * sizeScale) + 2 * sideMargin
+    // plus its glow, and the distance from the edge. A long line, which
+    // hovering widens, can be wider.
+    width: Math.ceil(Math.max(480 * sizeScale, wisp.hoveredLineLength * sizeScale)) + 2 * sideMargin
     height: Math.ceil(310 * sizeScale) + edgeOffset
     color: "transparent"
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
@@ -111,8 +119,8 @@ Window {
     // transient child of the panel or desktop view.
     transientParent: null
 
-    // Shown from Component.onCompleted, after the layer-shell properties
-    // below are set, so the surface is created as a layer surface.
+    // WindowKeeper shows it, after the layer-shell properties below are set,
+    // so the surface is created as a layer surface.
     visible: false
 
     LayerShell.Window.scope: "plasma-wisp"
@@ -133,8 +141,12 @@ Window {
     // 0: sit below a top panel instead of over it, and push nothing aside;
     // when making room, keep maximized windows clear of the capsule.
     LayerShell.Window.exclusionZone: root.reservedSize
+    // The compositor takes the new strip with the next frame, and nothing
+    // else may be asking for one.
+    onReservedSizeChanged: root.update()
 
-    Component.onCompleted: root.show()
+    property bool completed: false
+    Component.onCompleted: completed = true
 
     // Everything at the wisp's own scale. The wisp works in its usual sizes;
     // the stage scales it.
@@ -166,9 +178,18 @@ Window {
             growUp: root.atBottom
             tucked: root.tucked
             edgeGap: gap / stage.scale
+            // Further from the edge there may be a window's title bar or
+            // tabs in between.
+            reachesEdge: root.edgeOffset <= 24
             x: root.atLeft ? side : root.atRight ? stage.width - side - width : (stage.width - width) / 2
             y: root.atBottom ? stage.height - edgeGap - height : edgeGap
         }
+    }
+
+    Private.WindowKeeper {
+        window: root
+        corona: root.corona
+        shown: root.completed && root.up
     }
 
     Private.InputRegion {

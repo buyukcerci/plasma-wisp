@@ -12,17 +12,20 @@ pkgbase = plasma-wisp
 	depends = glibc
 	depends = kcmutils
 	depends = kdeclarative
+	depends = ki18n
 	depends = kio
 	depends = kirigami
 	depends = kservice
+	depends = kwindowsystem
 	depends = layer-shell-qt
 	depends = libplasma
-	depends = plasma-workspace
+	depends = plasma-workspace>=6.6
 	depends = qt6-base
 	depends = qt6-declarative
 	optdepends = kdepim-addons: calendar events in the wisp (the PIM Events calendar plugin)
 	optdepends = kdepim-runtime: Google and other calendar accounts for the calendar events
 	optdepends = merkuro: to add a calendar account (or korganizer)
+	optdepends = plasma-browser-integration: to switch to the browser tab that plays
 	source = plasma-wisp-0.1.0.tar.gz::https://github.com/buyukcerci/plasma-wisp/archive/refs/tags/v0.1.0.tar.gz
 	sha256sums = SKIP
 

@@ -1,9 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Plasma Wisp contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# DRAFT. Builds the newest commit on main. Before submitting to the AUR:
-#   1. the repository must be public,
-#   2. regenerate .SRCINFO (`makepkg --printsrcinfo > .SRCINFO`).
+# DRAFT. Builds the newest commit on main. Before submitting to the AUR,
+# regenerate .SRCINFO (`makepkg --printsrcinfo > .SRCINFO`).
 #
 # Maintainer: Osman Büyükçerçi <121210041+buyukcerci at users dot noreply dot github dot com>
 
@@ -20,12 +19,14 @@ depends=(
   'glibc'
   'kcmutils'
   'kdeclarative'
+  'ki18n'
   'kio'
   'kirigami'
   'kservice'
+  'kwindowsystem'
   'layer-shell-qt'
   'libplasma'
-  'plasma-workspace'
+  'plasma-workspace>=6.6'
   'qt6-base'
   'qt6-declarative'
 )
@@ -33,6 +34,7 @@ optdepends=(
   'kdepim-addons: calendar events in the wisp (the PIM Events calendar plugin)'
   'kdepim-runtime: Google and other calendar accounts for the calendar events'
   'merkuro: to add a calendar account (or korganizer)'
+  'plasma-browser-integration: to switch to the browser tab that plays'
 )
 makedepends=(
   'cmake'

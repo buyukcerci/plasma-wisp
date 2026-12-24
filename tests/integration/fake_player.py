@@ -8,7 +8,8 @@
 Owns org.mpris.MediaPlayer2.BUS_NAME_SUFFIX and answers like a player:
 org.mpris.MediaPlayer2, org.mpris.MediaPlayer2.Player and their
 properties, with PropertiesChanged on each change. realkde.py drives it
-over org.wisptest.Control.SetTrack(title, artist, art_url, status).
+over org.wisptest.Control.SetTrack(title, artist, art_url, status), or
+SetAll with the volume too.
 With KDE_PID it carries kde:pid in its metadata, as Plasma's browser
 integration does for the browser it speaks for.
 """
@@ -151,11 +152,20 @@ class Player(dbus.service.Object):
     def SetTrack(self, title, artist, art_url, status):
         """A new track (or new art for the same one, when the title is the
         same), sent as one PropertiesChanged like players do."""
+        self.change(title, artist, art_url, status, {})
+
+    @dbus.service.method(CONTROL, in_signature="ssssd")
+    def SetAll(self, title, artist, art_url, status, volume):
+        """A new track with its volume in the same message, as Plasma's
+        browser integration tells of a video that starts."""
+        self.change(title, artist, art_url, status, {"Volume": dbus.Double(volume)})
+
+    def change(self, title, artist, art_url, status, more):
         if title != self.track["title"]:
             self.track["n"] += 1
         self.track.update(title=title, artist=artist, art=art_url)
-        changed = {"Metadata": self.metadata()}
-        self.props[PLAYER]["Metadata"] = changed["Metadata"]
+        changed = {"Metadata": self.metadata(), **more}
+        self.props[PLAYER].update(changed)
         if status:
             self.props[PLAYER]["PlaybackStatus"] = dbus.String(status)
             changed["PlaybackStatus"] = dbus.String(status)

@@ -8,7 +8,8 @@ QtObject {
     // Each window: { id, appId, appName, title, pid, lastActivated,
     // fullScreen, minimized, screen, geometry, maximized, desktop
     // ("desktop-1" by default, "all" for every desktop), activity
-    // ("activity-1" by default, "all" for every activity) }. Without an id a
+    // ("activity-1" by default, "all" for every activity), attention (it
+    // demands attention) }. Without an id a
     // window is known by its place in the list.
     property var windows: []
     // The place in windows of the window last asked to activate, or -1.

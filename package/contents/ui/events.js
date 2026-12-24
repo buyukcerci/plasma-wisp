@@ -3,31 +3,49 @@
 
 // Helpers for calendar events (CalendarSource.qml): which one to show, its
 // meeting link, and how long until it starts.
+//
+// Not a ".pragma library": i18n() is only there for scripts that share the
+// context of the QML file that imports them.
 
-.pragma library
-
-// Video meeting services whose links get a Join button. Only https links on
-// these hosts count, so a stray link in an invitation is never offered as
-// "Join".
-const meetingHosts = [
-    /^meet\.google\.com$/,
-    /^([a-z0-9-]+\.)*zoom\.us$/,
-    /^([a-z0-9-]+\.)*zoomgov\.com$/,
-    /^teams\.microsoft\.com$/,
-    /^teams\.live\.com$/,
-    /^([a-z0-9-]+\.)*webex\.com$/,
-    /^meet\.jit\.si$/,
-    /^([a-z0-9-]+\.)*whereby\.com$/,
+// Video meeting services whose links get a Join button, by host and by what
+// the path of a meeting looks like. Only https links that match both count,
+// so a stray link in an invitation (Zoom's download page, a help article) is
+// never offered as "Join".
+const meetings = [
+    { host: /^meet\.google\.com$/, path: /^\/(lookup\/[\w-]+|[a-z]{3}-?[a-z]{4}-?[a-z]{3})(?![\w-])/i },
+    { host: /^([a-z0-9-]+\.)*zoom(\.us|gov\.com)$/, path: /^\/(j|s|w|my|wc)\/[^\/?#]/i },
+    { host: /^teams\.(microsoft|live)\.com$/, path: /^\/(l\/meetup-join|meet)\/[^\/?#]/i },
+    { host: /^([a-z0-9-]+\.)*webex\.com$/, path: /^\/((meet|join)\/[^\/?#]|[^?#]*(\/j\.php\?|\/joinservice\/|\/meeting\/))/i },
+    { host: /^meet\.jit\.si$/, path: /^\/[^\/?#]/ },
+    { host: /^([a-z0-9-]+\.)*whereby\.com$/, path: /^\/(?!(information|blog|user|org)([\/?#]|$))[^\/?#]/i },
 ];
 
+// Longer than any real meeting link or invitation: the text comes from
+// whoever sent it, and reading it must not take long.
+const longestLink = 2048;
+const longestText = 100000;
+
+// Whether link is a video meeting's.
+function isMeetingLink(link) {
+    const parts = /^https:\/\/([^\/?#]+)(.*)$/i.exec(String(link || ""));
+    return parts !== null && link.length <= longestLink
+        && meetings.some(service => service.host.test(parts[1].toLowerCase()) && service.path.test(parts[2]));
+}
+
 // The first video meeting link in some text (an event's description or
-// title), or "".
+// title), or "". The text may be HTML, with "&amp;" in its links.
 function meetingLink(text) {
-    const links = String(text || "").match(/https:\/\/[^\s<>"'()\[\]]+/gi) || [];
-    for (const raw of links) {
-        const link = raw.replace(/[.,;:!?]+$/, "");
-        const host = link.slice("https://".length).split(/[\/?#]/)[0].toLowerCase();
-        if (meetingHosts.some(pattern => pattern.test(host))) {
+    const readable = String(text || "").slice(0, longestText)
+        .replace(/&(nbsp|lt|gt|quot|#39|apos);/gi, " ").replace(/&amp;/gi, "&");
+    for (const raw of readable.match(/https:\/\/[^\s<>"'()\[\]]+/gi) || []) {
+        // The punctuation of the sentence around it. Not with a regular
+        // expression: on a long run of it, one takes ages.
+        let end = raw.length;
+        while (end > 0 && ".,;:!?".includes(raw[end - 1])) {
+            --end;
+        }
+        const link = raw.slice(0, end);
+        if (isMeetingLink(link)) {
             return link;
         }
     }
@@ -72,6 +90,7 @@ function key(event) {
 //   events).
 // - All-day events never show: there is no time to count down to.
 // - Of two at once, the one starting first.
+// - A dismissed event is not the next one either: it was hidden.
 function pick(events, now, leadMs, graceMs, dismissed) {
     const seen = {};
     const timed = [];
@@ -99,10 +118,10 @@ function pick(events, now, leadMs, graceMs, dismissed) {
                 wake = moment;
             }
         }
-        if (now >= until) {
+        if (now >= until || (dismissed || []).includes(key(event))) {
             continue;
         }
-        if (current === null && now >= event.start - leadMs && !(dismissed || []).includes(key(event))) {
+        if (current === null && now >= event.start - leadMs) {
             current = event;
         } else if (next === null && event.start > now && event !== current) {
             next = event;
@@ -145,23 +164,30 @@ function countdown(event, now, short) {
     if (minutes > 0) {
         if (minutes >= 60) {
             const hours = Math.floor(minutes / 60);
-            return short ? qsTr("%1 h").arg(hours) : qsTr("in %1 h %2 min").arg(hours).arg(minutes % 60);
+            return short ? i18nc("time until an event, short: hours", "%1 h", hours)
+                : i18nc("time until an event: hours, minutes", "in %1 h %2 min", hours, minutes % 60);
         }
-        return short ? qsTr("%1 min").arg(minutes) : qsTr("in %1 min").arg(minutes);
+        return short ? i18nc("time until an event, short: minutes", "%1 min", minutes)
+            : i18nc("time until an event: minutes", "in %1 min", minutes);
     }
     if (minutes === 0 || short) {
-        return qsTr("Now");
+        return i18nc("an event starts now", "Now");
     }
-    return qsTr("Started %1 min ago").arg(-minutes);
+    return i18nc("an event started this many minutes ago", "Started %1 min ago", -minutes);
+}
+
+// A time of day in the desktop's format ("14:00", "2:00 PM").
+function timeOfDay(time) {
+    // Locale.ShortFormat (1). Not Qt.formatTime(): it always writes AM and
+    // PM in English.
+    return new Date(time).toLocaleTimeString(Qt.locale(), 1);
 }
 
 // "14:00 – 14:30", in the desktop's time format.
 function timeRange(event) {
-    // Locale.ShortFormat (1): the enum is not reachable from a .pragma library.
-    const format = Qt.locale().timeFormat(1);
-    const start = Qt.formatTime(new Date(event.start), format);
+    const start = timeOfDay(event.start);
     if (!(event.end > event.start)) {
         return start;
     }
-    return start + " – " + Qt.formatTime(new Date(event.end), format);
+    return start + " – " + timeOfDay(event.end);
 }

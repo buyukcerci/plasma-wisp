@@ -72,7 +72,7 @@ ContentLayer {
 
             Text {
                 visible: (expanded.item?.percent ?? -1) >= 0
-                text: qsTr("%1%").arg(Math.round(expanded.item?.percent ?? 0))
+                text: Format.percent(expanded.item?.percent ?? 0)
                 color: expanded.tone.text
                 font.pixelSize: 15
                 font.weight: Font.DemiBold
@@ -95,7 +95,7 @@ ContentLayer {
             Text {
                 Layout.fillWidth: true
                 text: expanded.item?.paused
-                    ? Format.joined([expanded.item?.owner, qsTr("Paused")])
+                    ? Format.joined([expanded.item?.owner, i18nc("a job is paused", "Paused")])
                     : Format.joined([expanded.item?.owner, expanded.item?.progressText])
                 color: expanded.tone.textMuted
                 font.pixelSize: 11

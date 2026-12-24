@@ -42,7 +42,8 @@ QtObject {
     function passes(w) {
         const desktop = w.desktop ?? "desktop-1";
         const activity = w.activity ?? "activity-1";
-        return (!filterByVirtualDesktop || desktop === "all" || desktop === String(virtualDesktop))
+        // One that demands attention shows wherever it is.
+        return Boolean(w.attention) || (!filterByVirtualDesktop || desktop === "all" || desktop === String(virtualDesktop))
             && (!filterByActivity || activity === "all" || activity === model.activity);
     }
     function count(kind) {
@@ -55,7 +56,8 @@ QtObject {
         const roles = [];
         const fields = [["title", 0], ["appId", 257], ["appName", 258], ["minimized", 271],
                         ["fullScreen", 272], ["screen", 273], ["geometry", 274], ["maximized", 275],
-                        ["pid", 280], ["lastActivated", 290], ["desktop", 286], ["activity", 287]];
+                        ["pid", 280], ["lastActivated", 290], ["desktop", 286], ["activity", 287],
+                        ["attention", 288]];
         for (const [field, role] of fields) {
             if (String(a[field]) !== String(b[field])) {
                 roles.push(role);
@@ -157,6 +159,7 @@ QtObject {
         case 274: return w.geometry ?? Qt.rect(100, 100, 800, 600);
         case 275: return w.maximized === true;
         case 280: return w.pid;
+        case 285: return w.desktop === "all";
         case 286: return w.desktop === "all" ? [] : [w.desktop ?? "desktop-1"];
         case 287: return w.activity === "all" ? [] : [w.activity ?? "activity-1"];
         case 290: return w.lastActivated;

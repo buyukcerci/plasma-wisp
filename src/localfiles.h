@@ -5,12 +5,16 @@
 
 #pragma once
 
+#include <QJSValue>
 #include <QObject>
 #include <QUrl>
 #include <qqmlregistration.h>
 
 /*!
  * Looks at local files, for what QML can't tell from a URL alone.
+ *
+ * It never waits for the disk: a folder may be on a network share whose
+ * server is gone, and looking at that would freeze the whole shell.
  */
 class LocalFiles : public QObject
 {
@@ -21,6 +25,8 @@ class LocalFiles : public QObject
 public:
     using QObject::QObject;
 
-    //! Whether url is a local folder that exists.
-    Q_INVOKABLE bool isFolder(const QUrl &url) const;
+    //! Calls callback with the folder to open for a local url: url itself
+    //! when it is a folder, else the folder that holds it. For a url that is
+    //! not local, or on a share that doesn't answer, it is never called.
+    Q_INVOKABLE void findFolder(const QUrl &url, const QJSValue &callback);
 };

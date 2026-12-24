@@ -46,9 +46,10 @@ void InputRegion::apply()
     QRect region = m_rect.toAlignedRect();
     if (region.isEmpty()) {
         // An empty mask means "no mask", which would make the whole surface
-        // take input. Keep a single pixel in the corner instead, which is
-        // always transparent.
-        region = QRect(0, 0, 1, 1);
+        // take input. Use a pixel outside the surface instead: one inside
+        // would be the screen's own corner in the top left position, where a
+        // maximized window's button may be.
+        region = QRect(-1, -1, 1, 1);
     }
     m_window->setMask(QRegion(region));
 }

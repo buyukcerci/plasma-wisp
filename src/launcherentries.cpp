@@ -6,13 +6,24 @@
 #include "launcherentries.h"
 
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QDBusServiceWatcher>
+#include <QDateTime>
 #include <QDebug>
 
 #include <cmath>
 #include <limits>
 
 using namespace Qt::StringLiterals;
+
+namespace
+{
+// A sender that leaves the bus this soon (ms) after it was first seen only
+// came to send its update.
+constexpr qint64 s_shortLived = 2000;
+}
 
 LauncherEntries::LauncherEntries(QObject *parent)
     : QAbstractListModel(parent)
@@ -23,11 +34,17 @@ LauncherEntries::LauncherEntries(QObject *parent)
     m_watcher->setWatchMode(QDBusServiceWatcher::WatchForUnregistration);
     connect(m_watcher, &QDBusServiceWatcher::serviceUnregistered, this, &LauncherEntries::onServiceUnregistered);
 
-    // Any sender, any path.
+    m_expiry.setSingleShot(true);
+    connect(&m_expiry, &QTimer::timeout, this, &LauncherEntries::removeExpired);
+
+    // Any sender, any path, but only this signature. Without it, QtDBus also
+    // hands over messages of the same name with other types in them, and
+    // crashes, with the whole shell, when it makes the slot's types of them.
     if (!bus.connect(QString(),
                      QString(),
                      u"com.canonical.Unity.LauncherEntry"_s,
                      u"Update"_s,
+                     u"sa{sv}"_s,
                      this,
                      SLOT(update(QString, QVariantMap, QDBusMessage)))) {
         qWarning() << "plasma-wisp: can't listen to com.canonical.Unity.LauncherEntry.Update:" << bus.lastError().message();
@@ -128,7 +145,8 @@ void LauncherEntries::apply(Entry &entry, const QVariantMap &properties, QList<i
 
 void LauncherEntries::update(const QString &appUri, const QVariantMap &properties, const QDBusMessage &message)
 {
-    if (appUri.isEmpty()) {
+    // "proxied-for": Plasma's job tracker speaking for a KDE job.
+    if (appUri.isEmpty() || properties.contains(u"proxied-for"_s)) {
         return;
     }
 
@@ -141,8 +159,7 @@ void LauncherEntries::update(const QString &appUri, const QVariantMap &propertie
         apply(entry, properties, &changedRoles);
         if (entry.service != message.service()) {
             const QString oldService = entry.service;
-            entry.service = message.service();
-            m_watcher->addWatchedService(entry.service);
+            follow(entry, message.service());
             unwatchIfUnused(oldService);
         }
         if (!changedRoles.isEmpty()) {
@@ -154,28 +171,100 @@ void LauncherEntries::update(const QString &appUri, const QVariantMap &propertie
 
     Entry entry;
     entry.appUri = appUri;
-    entry.service = message.service();
     QList<int> changedRoles;
     apply(entry, properties, &changedRoles);
 
     beginInsertRows(QModelIndex(), m_entries.size(), m_entries.size());
     m_entries.append(entry);
     endInsertRows();
-    m_watcher->addWatchedService(entry.service);
+    follow(m_entries.last(), message.service());
     Q_EMIT countChanged();
+}
+
+void LauncherEntries::follow(Entry &entry, const QString &service)
+{
+    entry.service = service;
+    entry.serviceSince = QDateTime::currentMSecsSinceEpoch();
+    entry.expires = 0;
+    if (service.isEmpty()) {
+        return;
+    }
+    m_watcher->addWatchedService(service);
+
+    // The sender may have left before the watch was in place, and then
+    // nothing would ever tell: ask once.
+    QDBusConnectionInterface *bus = QDBusConnection::sessionBus().interface();
+    if (!bus) {
+        return;
+    }
+    auto *reply = new QDBusPendingCallWatcher(bus->asyncCall(u"NameHasOwner"_s, service), this);
+    connect(reply, &QDBusPendingCallWatcher::finished, this, [this, reply, service] {
+        reply->deleteLater();
+        const QDBusPendingReply<bool> owned = *reply;
+        if (!owned.isError() && !owned.value()) {
+            drop(service);
+        }
+    });
 }
 
 void LauncherEntries::onServiceUnregistered(const QString &service)
 {
+    drop(service);
+}
+
+void LauncherEntries::drop(const QString &service)
+{
     m_watcher->removeWatchedService(service);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    bool waits = false;
     for (int row = m_entries.size() - 1; row >= 0; --row) {
-        if (m_entries.at(row).service == service) {
-            beginRemoveRows(QModelIndex(), row, row);
-            m_entries.removeAt(row);
-            endRemoveRows();
-            Q_EMIT countChanged();
+        Entry &entry = m_entries[row];
+        if (entry.service != service) {
+            continue;
+        }
+        if (now - entry.serviceSince < s_shortLived) {
+            entry.expires = now + m_orphanTimeout;
+            waits = true;
+        } else if (entry.expires == 0) {
+            removeRowAt(row);
         }
     }
+    if (waits) {
+        removeExpired();
+    }
+}
+
+void LauncherEntries::removeExpired()
+{
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    qint64 next = 0;
+    for (int row = m_entries.size() - 1; row >= 0; --row) {
+        const qint64 expires = m_entries.at(row).expires;
+        if (expires == 0) {
+            continue;
+        }
+        if (expires <= now) {
+            removeRowAt(row);
+        } else if (next == 0 || expires < next) {
+            next = expires;
+        }
+    }
+    if (next > 0) {
+        m_expiry.start(int(next - now));
+    }
+}
+
+void LauncherEntries::removeRowAt(int row)
+{
+    beginRemoveRows(QModelIndex(), row, row);
+    m_entries.removeAt(row);
+    endRemoveRows();
+    Q_EMIT countChanged();
+}
+
+void LauncherEntries::setOrphanTimeout(int milliseconds)
+{
+    m_orphanTimeout = milliseconds;
 }
 
 void LauncherEntries::unwatchIfUnused(const QString &service)

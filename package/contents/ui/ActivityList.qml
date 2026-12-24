@@ -8,12 +8,15 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
+import "events.js" as Events
 import "format.js" as Format
 
 /*
- * Everything that is going on, as a list (docs/mockup): the music, if any,
- * then the jobs, newest first. Clicking a row raises its app or opens where
- * its files went. At most maxRows rows; a line under them counts the rest.
+ * Everything that is going on, as a list (docs/mockup): the calendar event
+ * coming up, if any, with a button to join its meeting and one that hides
+ * it, then the music, then the jobs, newest first. Clicking a row joins the
+ * meeting, raises the app or opens where the files went. At most maxRows
+ * rows; a line under them counts the rest.
  */
 ContentLayer {
     id: list
@@ -25,6 +28,9 @@ ContentLayer {
     readonly property int moreHeight: 18
     property int maxRows: 3
 
+    // What CalendarSource gives, or null; and the time to count from.
+    property var event: null
+    property real now: Date.now()
 
     property bool mediaShown: false
     property url mediaArtUrl
@@ -37,12 +43,15 @@ ContentLayer {
     // ActivityItems, newest first.
     property var items: []
 
+    signal joinRequested()
+    signal dismissRequested()
     signal mediaActivated()
     signal playPauseRequested()
 
-    readonly property int total: (mediaShown ? 1 : 0) + items.length
+    readonly property int fixedRows: (event ? 1 : 0) + (mediaShown ? 1 : 0)
+    readonly property int total: fixedRows + items.length
     readonly property int rowCount: Math.min(total, maxRows)
-    readonly property var shownItems: items.slice(0, Math.max(0, rowCount - (mediaShown ? 1 : 0)))
+    readonly property var shownItems: items.slice(0, Math.max(0, rowCount - fixedRows))
     readonly property int more: total - rowCount
 
     // The height the list needs for count rows, with more rows left out.
@@ -52,6 +61,8 @@ ContentLayer {
 
     component ListRow: Item {
         id: row
+
+        property bool clickable: true
 
         signal clicked()
 
@@ -71,9 +82,13 @@ ContentLayer {
         MouseArea {
             id: mouseArea
             anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: row.clicked()
+            hoverEnabled: row.clickable
+            cursorShape: row.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: {
+                if (row.clickable) {
+                    row.clicked();
+                }
+            }
         }
     }
 
@@ -81,6 +96,74 @@ ContentLayer {
         anchors.fill: parent
         anchors.margins: list.padding
         spacing: list.rowSpacing
+
+        ListRow {
+            id: eventRow
+
+            readonly property bool hasLink: (list.event?.link ?? "").length > 0
+
+            visible: list.event !== null
+            clickable: hasLink
+            onClicked: list.joinRequested()
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
+                spacing: 12
+
+                EventMark {
+                    Layout.preferredWidth: 44
+                    Layout.preferredHeight: 44
+                    tone: list.tone
+                    eventColor: list.event?.color ?? ""
+                    iconSize: 20
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: list.event?.title ?? ""
+                        color: list.tone.text
+                        font.pixelSize: 14
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                        textFormat: Text.PlainText
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: list.event ? Format.joined([Events.countdown(list.event, list.now, false),
+                                                          Events.timeRange(list.event), list.event.service]) : ""
+                        color: list.tone.textSecondary
+                        font.pixelSize: 12
+                        font.features: { "tnum": 1 }
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                IconButton {
+                    visible: eventRow.hasLink
+                    tone: list.tone
+                    iconName: "video"
+                    iconSize: 15
+                    text: i18nc("@action:button a video meeting", "Join")
+                    onClicked: list.joinRequested()
+                }
+                IconButton {
+                    tone: list.tone
+                    iconName: "close"
+                    iconSize: 12
+                    text: i18nc("@action:button", "Hide this event")
+                    onClicked: list.dismissRequested()
+                }
+            }
+        }
 
         ListRow {
             visible: list.mediaShown
@@ -134,8 +217,8 @@ ContentLayer {
                 IconButton {
                     tone: list.tone
                     iconName: list.mediaPlaying ? "pause" : "play"
-                    text: list.mediaPlaying ? qsTr("Pause") : qsTr("Play")
-                    enabled: list.mediaCanPlayPause
+                    text: list.mediaPlaying ? i18nc("@action:button media", "Pause") : i18nc("@action:button media", "Play")
+                    available: list.mediaCanPlayPause
                     onClicked: list.playPauseRequested()
                 }
             }
@@ -182,7 +265,7 @@ ContentLayer {
                         }
                         Text {
                             visible: jobRow.modelData.percent >= 0
-                            text: qsTr("%1%").arg(Math.round(jobRow.modelData.percent))
+                            text: Format.percent(jobRow.modelData.percent)
                             color: list.tone.textFigures
                             font.pixelSize: 12
                             font.features: { "tnum": 1 }
@@ -204,7 +287,7 @@ ContentLayer {
                     Text {
                         Layout.fillWidth: true
                         text: jobRow.modelData.paused
-                            ? Format.joined([jobRow.modelData.owner, qsTr("Paused")])
+                            ? Format.joined([jobRow.modelData.owner, i18nc("a job is paused", "Paused")])
                             : Format.joined([jobRow.modelData.owner, jobRow.modelData.progressText])
                         color: list.tone.textMuted
                         font.pixelSize: 11
@@ -221,7 +304,7 @@ ContentLayer {
             Layout.fillWidth: true
             Layout.preferredHeight: list.moreHeight - list.rowSpacing
             visible: list.more > 0
-            text: qsTr("and %1 more").arg(list.more)
+            text: i18ncp("more things in progress than the list shows", "and %1 more", "and %1 more", list.more)
             horizontalAlignment: Text.AlignHCenter
             color: list.tone.textMuted
             font.pixelSize: 11

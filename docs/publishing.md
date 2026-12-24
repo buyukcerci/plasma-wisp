@@ -44,14 +44,15 @@ it has to be built on, or for, the user's system.
 
 ### AUR
 
-- The source has to be downloadable without signing in, so the repository
-  has to be public first.
+- The source has to be downloadable without signing in; the repository is
+  public.
 - `-git` packages are the norm for projects without releases; a release
   package needs tags.
 - The PKGBUILD's `license` uses SPDX ids (`GPL-2.0-or-later`).
 - Dependencies (Arch package names): `qt6-base`, `qt6-declarative`,
   `libplasma`, `plasma-workspace` (Plasma's MPRIS, task and notification
-  models), `kio`, `kservice`, `layer-shell-qt`, `kirigami`, `kcmutils`, `kdeclarative`
+  models; 6.6 or newer), `ki18n`, `kio`, `kservice`, `kwindowsystem`,
+  `layer-shell-qt`, `kirigami`, `kcmutils`, `kdeclarative`
   (`org.kde.kquickcontrols`); build: `cmake`, `extra-cmake-modules`.
 - The QML module may need a rebuild after a Qt minor update; see
   [packaging/README.md](../packaging/README.md).
@@ -79,4 +80,4 @@ Beyond the checklist above:
 | Install paths | All through KDEInstallDirs (`KDE_INSTALL_QMLDIR`, `KDE_INSTALL_ICONDIR`), nothing hard-coded |
 | Third-party assets | None shipped. The mockup in `docs/` loads Noto Sans from Google Fonts (OFL) at view time; it isn't installed |
 | README | Build, install, settings and update steps. No screenshot yet |
-| Repository visibility | Private (to be made public) |
+| Repository visibility | Public |

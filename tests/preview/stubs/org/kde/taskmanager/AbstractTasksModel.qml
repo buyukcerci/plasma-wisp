@@ -4,5 +4,5 @@ import QtQml
 QtObject {
     enum AdditionalRoles { AppId = 257, AppName = 258, WinIdList = 262, IsWindow = 265, IsActive = 270,
         IsMinimized = 271, IsFullScreen = 272, ScreenGeometry = 273, Geometry = 274, IsMaximized = 275,
-        VirtualDesktops = 286, Activities = 287, AppPid = 280, LastActivated = 290 }
+        IsOnAllVirtualDesktops = 285, VirtualDesktops = 286, Activities = 287, AppPid = 280, LastActivated = 290 }
 }

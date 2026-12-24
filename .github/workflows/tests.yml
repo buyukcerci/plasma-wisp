@@ -36,9 +36,11 @@ jobs:
     steps:
       - name: Install
         run: |
-          pacman -Syu --noconfirm --needed git gcc make cmake extra-cmake-modules libplasma kwin plasma-workspace \
-            plasma-activities kirigami kio kservice layer-shell-qt kwindowsystem kcmutils kdeclarative qt6-wayland pyside6 \
-            python-dbus python-gobject mesa dbus
+          pacman -Syu --noconfirm --needed git gcc make cmake gettext extra-cmake-modules libplasma kwin plasma-workspace \
+            plasma-activities kirigami ki18n kio kservice layer-shell-qt kwindowsystem kcmutils kdeclarative qt6-wayland \
+            pyside6 python-dbus python-gobject mesa dbus
+          # For the texts in Turkish: any locale but C, and LANGUAGE does the rest.
+          localedef -i en_US -f UTF-8 en_US.UTF-8
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Build and install the plasmoid
         run: |

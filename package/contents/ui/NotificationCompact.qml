@@ -25,13 +25,13 @@ ContentLayer {
     property var notice: null
 
     readonly property bool mail: notice?.kind === "mail"
-    readonly property string title: mail ? (notice?.sender || qsTr("New mail")) : (notice?.summary || notice?.appName || "")
-    readonly property string body: notice?.body ?? ""
+    readonly property string title: mail ? (notice?.sender || i18n("New mail")) : (notice?.summary || notice?.appName || "")
+    readonly property string body: (mail ? notice?.subject : notice?.body) ?? ""
     // The app's name next to the title, unless the title already is it; for
     // mail, how many came.
     readonly property string appName: {
         if (mail && (notice?.newCount ?? 0) > 1) {
-            return qsTr("%1 new").arg(notice.newCount);
+            return i18ncp("new mails since one was last opened", "%1 new", "%1 new", notice.newCount);
         }
         return (notice?.appName ?? "") === title ? "" : (notice?.appName ?? "");
     }

@@ -16,8 +16,8 @@ left to do.
 - [`aur/plasma-wisp-git`](aur/plasma-wisp-git/PKGBUILD): builds the newest
   commit on `main`.
 
-Both need the repository to be public, since `makepkg` downloads the source
-from GitHub without signing in.
+`makepkg` downloads the source from GitHub without signing in, so both need
+the repository to stay public.
 
 Try one locally (Arch, CachyOS, EndeavourOS, Manjaro):
 

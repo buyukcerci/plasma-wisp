@@ -9,6 +9,10 @@
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
+#include <QDBusMetaType>
+#include <QDBusObjectPath>
+#include <QDBusVirtualObject>
+#include <QSignalSpy>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -47,10 +51,43 @@ public:
         QDBusConnection::sessionBus().send(signal);
     }
 
+    void seekTo(qlonglong to)
+    {
+        position = to;
+        QDBusMessage signal = QDBusMessage::createSignal(u"/org/mpris/MediaPlayer2"_s, u"org.mpris.MediaPlayer2.Player"_s, u"Seeked"_s);
+        signal << to;
+        QDBusConnection::sessionBus().send(signal);
+    }
+
 public Q_SLOTS:
+    Q_SCRIPTABLE void Previous()
+    {
+        calls << u"Previous"_s;
+        position = 0;
+    }
     Q_SCRIPTABLE void Pause()
     {
         calls << u"Pause"_s;
+    }
+};
+
+// One that answers every question with the same odd thing.
+class OddPlayer : public QDBusVirtualObject
+{
+    Q_OBJECT
+
+public:
+    QVariantList answer;
+    int asked = 0;
+
+    QString introspect(const QString &) const override
+    {
+        return {};
+    }
+    bool handleMessage(const QDBusMessage &message, const QDBusConnection &connection) override
+    {
+        ++asked;
+        return connection.send(message.createReply(answer));
     }
 };
 
@@ -108,6 +145,197 @@ private Q_SLOTS:
 
         QVERIFY(bus.unregisterService(m_service));
         QTRY_COMPARE(player.player(), nullptr);
+        bus.unregisterObject(u"/org/mpris/MediaPlayer2"_s);
+    }
+
+    // Browsers tell of a jump only with Seeked.
+    void followsSeeks()
+    {
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        FakePlayer fake;
+        QVERIFY(bus.registerObject(u"/org/mpris/MediaPlayer2"_s, &fake, QDBusConnection::ExportAllProperties | QDBusConnection::ExportScriptableSlots));
+        QVERIFY(bus.registerService(m_service));
+        BrowserPlayer player;
+        QSignalSpy trackChanged(&player, &BrowserPlayer::trackChanged);
+        player.setBrowserPid(QCoreApplication::applicationPid());
+        QTRY_COMPARE(player.track(), u"Duvet"_s);
+        QCOMPARE(trackChanged.count(), 1);
+
+        fake.seekTo(42000000);
+        QTRY_COMPARE(player.position(), 42000000);
+        // Back to the start of the song, with no word of it.
+        player.Previous();
+        QTRY_COMPARE(player.position(), 0);
+
+        fake.announce({{u"Metadata"_s, QVariantMap{{u"xesam:title"_s, u"Cyberia"_s}}}});
+        QTRY_COMPARE(player.track(), u"Cyberia"_s);
+        QCOMPARE(trackChanged.count(), 2);
+
+        QVERIFY(bus.unregisterService(m_service));
+        bus.unregisterObject(u"/org/mpris/MediaPlayer2"_s);
+    }
+
+    // Whatever a player sends must not take the shell down.
+    void survivesMalformedPlayers_data()
+    {
+        QTest::addColumn<QVariant>("metadata");
+        QTest::newRow("text") << QVariant(u"nonsense"_s);
+        QTest::newRow("number") << QVariant(7);
+        QTest::newRow("list") << QVariant(QStringList{u"a"_s, u"b"_s});
+        QTest::newRow("bytes") << QVariant(QByteArray("abc"));
+        QTest::newRow("numbers") << QVariant::fromValue(QList<int>{1, 2, 3});
+        QTest::newRow("map of text") << QVariant::fromValue(QMap<QString, QString>{{u"xesam:title"_s, u"x"_s}});
+        QTest::newRow("map by number") << QVariant::fromValue(QMap<int, QString>{{1, u"x"_s}});
+        QTest::newRow("path") << QVariant::fromValue(QDBusObjectPath(u"/x"_s));
+        QTest::newRow("nested") << QVariant(QVariantMap{{u"xesam:title"_s, QVariantMap{{u"a"_s, 1}}}, {u"xesam:artist"_s, 5}});
+        QTest::newRow("artist: map") << QVariant(QVariantMap{{u"xesam:artist"_s, QVariantMap{{u"a"_s, 1}}}});
+        QTest::newRow("artist: numbers") << QVariant(QVariantMap{{u"xesam:artist"_s, QVariant::fromValue(QList<int>{1, 2, 3})}});
+        QTest::newRow("artist: map of text")
+            << QVariant(QVariantMap{{u"xesam:artist"_s, QVariant::fromValue(QMap<QString, QString>{{u"a"_s, u"b"_s}})}});
+        QTest::newRow("artist: bytes") << QVariant(QVariantMap{{u"xesam:artist"_s, QByteArray("abc")}});
+    }
+
+    void survivesMalformedPlayers()
+    {
+        QFETCH(QVariant, metadata);
+        qDBusRegisterMetaType<QMap<QString, QString>>();
+        qDBusRegisterMetaType<QMap<int, QString>>();
+        qDBusRegisterMetaType<QList<int>>();
+
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        FakePlayer fake;
+        QVERIFY(bus.registerObject(u"/org/mpris/MediaPlayer2"_s, &fake, QDBusConnection::ExportAllProperties | QDBusConnection::ExportScriptableSlots));
+        QVERIFY(bus.registerService(m_service));
+        BrowserPlayer player;
+        player.setBrowserPid(QCoreApplication::applicationPid());
+        QTRY_COMPARE(player.track(), u"Duvet"_s);
+
+        fake.announce({{u"Metadata"_s, metadata}});
+        QTRY_VERIFY(player.track() != u"Duvet"_s);
+        // All that is made of it only when asked for.
+        player.artist();
+        player.artUrl();
+        player.length();
+        // It goes on working.
+        fake.announce({{u"Metadata"_s, QVariantMap{{u"xesam:title"_s, u"Cyberia"_s}}}});
+        QTRY_COMPARE(player.track(), u"Cyberia"_s);
+
+        QVERIFY(bus.unregisterService(m_service));
+        bus.unregisterObject(u"/org/mpris/MediaPlayer2"_s);
+    }
+
+    // The signals themselves: QtDBus aborts the process when what comes
+    // doesn't fit the slot.
+    void survivesMalformedSignals_data()
+    {
+        qDBusRegisterMetaType<QMap<QString, QString>>();
+        qDBusRegisterMetaType<QList<int>>();
+
+        const QString changed = u"PropertiesChanged"_s;
+        const QString seeked = u"Seeked"_s;
+        const QString name = u"org.mpris.MediaPlayer2.Player"_s;
+        const QVariant ofText = QVariant::fromValue(QMap<QString, QString>{{u"PlaybackStatus"_s, u"Stopped"_s}});
+        QTest::addColumn<QString>("signal");
+        QTest::addColumn<QVariantList>("arguments");
+        QTest::newRow("changed: nothing") << changed << QVariantList{};
+        QTest::newRow("changed: map of text") << changed << QVariantList{name, ofText, QStringList()};
+        QTest::newRow("changed: text for map") << changed << QVariantList{name, u"PlaybackStatus"_s, QStringList()};
+        QTest::newRow("changed: numbers for map") << changed << QVariantList{name, QVariant::fromValue(QList<int>{1}), QStringList()};
+        QTest::newRow("changed: number for name") << changed << QVariantList{5, QVariantMap(), QStringList()};
+        QTest::newRow("changed: numbers for names") << changed << QVariantList{name, QVariantMap(), QVariant::fromValue(QList<int>{1})};
+        QTest::newRow("changed: no names") << changed << QVariantList{name, QVariantMap{{u"PlaybackStatus"_s, u"Stopped"_s}}};
+        QTest::newRow("seeked: nothing") << seeked << QVariantList{};
+        QTest::newRow("seeked: text") << seeked << QVariantList{u"start"_s};
+        QTest::newRow("seeked: fraction") << seeked << QVariantList{1.5};
+        QTest::newRow("seeked: small number") << seeked << QVariantList{7};
+        QTest::newRow("seeked: map") << seeked << QVariantList{ofText};
+    }
+
+    void survivesMalformedSignals()
+    {
+        QFETCH(QString, signal);
+        QFETCH(QVariantList, arguments);
+
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        FakePlayer fake;
+        QVERIFY(bus.registerObject(u"/org/mpris/MediaPlayer2"_s, &fake, QDBusConnection::ExportAllProperties | QDBusConnection::ExportScriptableSlots));
+        QVERIFY(bus.registerService(m_service));
+        BrowserPlayer player;
+        player.setBrowserPid(QCoreApplication::applicationPid());
+        QTRY_COMPARE(player.track(), u"Duvet"_s);
+
+        QDBusMessage message = QDBusMessage::createSignal(u"/org/mpris/MediaPlayer2"_s,
+                                                          signal == u"Seeked"_s ? u"org.mpris.MediaPlayer2.Player"_s
+                                                                                : u"org.freedesktop.DBus.Properties"_s,
+                                                          signal);
+        message.setArguments(arguments);
+        QVERIFY(bus.send(message));
+        // It goes on working, and the message before these left nothing.
+        fake.seekTo(42000000);
+        QTRY_COMPARE(player.position(), 42000000);
+        QCOMPARE(player.playbackStatus(), 2);
+        fake.announce({{u"PlaybackStatus"_s, u"Paused"_s}});
+        QTRY_COMPARE(player.playbackStatus(), 3);
+
+        QVERIFY(bus.unregisterService(m_service));
+        bus.unregisterObject(u"/org/mpris/MediaPlayer2"_s);
+    }
+
+    void survivesMalformedAnswers_data()
+    {
+        qDBusRegisterMetaType<QMap<QString, QString>>();
+        QTest::addColumn<QVariantList>("answer");
+        QTest::newRow("nothing") << QVariantList{};
+        QTest::newRow("text") << QVariantList{u"x"_s};
+        QTest::newRow("map of text") << QVariantList{QVariant::fromValue(QMap<QString, QString>{{u"Identity"_s, u"x"_s}})};
+        QTest::newRow("list") << QVariantList{QStringList{u"x"_s}};
+        QTest::newRow("map, and more") << QVariantList{QVariantMap{{u"Metadata"_s, 5}, {u"Position"_s, QStringList{u"x"_s}}}, 5};
+        QTest::newRow("map in a variant") << QVariantList{QVariant::fromValue(QDBusVariant(QVariantMap{{u"a"_s, 1}}))};
+    }
+
+    void survivesMalformedAnswers()
+    {
+        QFETCH(QVariantList, answer);
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        OddPlayer odd;
+        odd.answer = answer;
+        QVERIFY(bus.registerVirtualObject(u"/org/mpris/MediaPlayer2"_s, &odd));
+        QVERIFY(bus.registerService(m_service));
+        BrowserPlayer player;
+        player.setBrowserPid(QCoreApplication::applicationPid());
+        QTRY_COMPARE(player.player(), &player);
+        QTRY_VERIFY(odd.asked >= 2);
+        player.updatePosition();
+        player.Previous();
+        QTRY_VERIFY(odd.asked >= 4);
+        QTest::qWait(100);
+        QCOMPARE(player.track(), QString());
+        QCOMPARE(player.position(), 0);
+
+        QVERIFY(bus.unregisterService(m_service));
+        bus.unregisterObject(u"/org/mpris/MediaPlayer2"_s);
+    }
+
+    // The browser is back under the same name before anyone looked.
+    void readsANewOwnerAfresh()
+    {
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        FakePlayer fake;
+        QVERIFY(bus.registerObject(u"/org/mpris/MediaPlayer2"_s, &fake, QDBusConnection::ExportAllProperties | QDBusConnection::ExportScriptableSlots));
+        QVERIFY(bus.registerService(m_service));
+        BrowserPlayer player;
+        player.setBrowserPid(QCoreApplication::applicationPid());
+        QTRY_COMPARE(player.track(), u"Duvet"_s);
+
+        fake.metadata = {{u"xesam:title"_s, u"Cyberia"_s}};
+        fake.status = u"Stopped"_s;
+        QVERIFY(bus.unregisterService(m_service));
+        QVERIFY(bus.registerService(m_service));
+        QTRY_COMPARE(player.track(), u"Cyberia"_s);
+        QCOMPARE(player.playbackStatus(), 1);
+        QCOMPARE(player.artist(), QString());
+
+        QVERIFY(bus.unregisterService(m_service));
         bus.unregisterObject(u"/org/mpris/MediaPlayer2"_s);
     }
 

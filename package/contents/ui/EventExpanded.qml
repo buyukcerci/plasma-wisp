@@ -96,9 +96,8 @@ ContentLayer {
             Text {
                 Layout.fillWidth: true
                 text: expanded.nextEvent
-                    ? qsTr("Next: %1").arg(Format.joined([
-                        Qt.formatTime(new Date(expanded.nextEvent.start), Qt.locale().timeFormat(Locale.ShortFormat)),
-                        expanded.nextEvent.title]))
+                    ? i18nc("the event after this one: time, title", "Next: %1", Format.joined([
+                        Events.timeOfDay(expanded.nextEvent.start), expanded.nextEvent.title]))
                     : ""
                 color: expanded.tone.textMuted
                 font.pixelSize: 11
@@ -118,7 +117,7 @@ ContentLayer {
                 Layout.preferredHeight: 30
 
                 Accessible.role: Accessible.Button
-                Accessible.name: qsTr("Join")
+                Accessible.name: i18nc("@action:button a video meeting", "Join")
                 Accessible.onPressAction: expanded.joinRequested()
 
                 Rectangle {
@@ -150,7 +149,7 @@ ContentLayer {
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: qsTr("Join")
+                        text: i18nc("@action:button a video meeting", "Join")
                         color: expanded.tone.text
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
@@ -171,7 +170,7 @@ ContentLayer {
                 tone: expanded.tone
                 iconName: "close"
                 iconSize: 12
-                text: qsTr("Hide this event")
+                text: i18nc("@action:button", "Hide this event")
                 onClicked: expanded.dismissRequested()
             }
         }

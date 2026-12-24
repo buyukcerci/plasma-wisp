@@ -29,8 +29,8 @@ Interaction:
   something is active (music playing, a file copy, a download).
 - **Hover:** the capsule grows to show more detail: titles, percentages, time
   remaining, and a list when several things are running.
-- **Click:** raises the window that owns the activity, if there is one;
-  otherwise opens a detail view.
+- **Click:** raises the window that owns the activity, or opens what it is
+  about: the folder a copy goes to, a meeting, a mail.
 
 ## Activity sources
 
@@ -74,7 +74,8 @@ windows below.
   app's window.
 - **Several at once:** with music and a job, the music capsule carries a
   small chip with the newest job's percent, and the trail shows the jobs'
-  progress. Hovering lists everything, three rows at most.
+  progress. Hovering lists everything, three rows at most, each with its
+  own buttons and click.
 - **Notifications:** a notification that pops up makes the wisp glow and
   breathe twice, and the capsule shows a short summary for 5 seconds: the
   notification's icon (else its app's), its title, the app's name and the
@@ -91,8 +92,9 @@ windows below.
   starts and a camera button when it has a video meeting link (Google
   Meet, Zoom, Teams, Webex, Jitsi, Whereby). Hovering shows its time, the
   meeting service, the event after it, a **Join** button and a button that
-  hides it. With music, the countdown is the music capsule's chip, and a
-  click on the chip joins. See [Calendar and mail](#calendar-and-mail).
+  hides it. With music or a job, the countdown is the capsule's chip, and
+  hovering lists the event first, with the same two buttons. To-dos don't
+  show. See [Calendar and mail](#calendar-and-mail).
 - **New mail:** a mail notification shows its sender and subject with an
   envelope, and how many mails came since you last clicked one ("3 new").
   Clicking does what clicking the notification's popup does, which opens
@@ -104,12 +106,12 @@ windows below.
   click goes through, so the tabs under it can be clicked. Music and jobs
   stay the line too, still lit. It comes out as the capsule for a few
   seconds when something happens (a new track, play or pause, a job that
-  starts or ends, a notification's summary), and hovering it then keeps it
-  out. A keyboard shortcut brings it out at any time and puts it back
-  (**Configure Plasma Wisp… > Keyboard Shortcuts**). It can instead make
-  room for itself as a panel does, or stay over the windows. Windows on
-  other screens, desktops or activities, minimized ones and ones lower down
-  don't count.
+  starts or ends, a calendar event that comes up or starts, a notification's
+  summary), and hovering it then keeps it out. A keyboard shortcut brings it
+  out at any time and puts it back (**Configure Plasma Wisp… > Keyboard
+  Shortcuts**). It can instead make room for itself as a panel does, or stay
+  over the windows. Windows on other screens, desktops or activities,
+  minimized ones and ones lower down don't count.
 
 - **Settings:** where the wisp sits, its size, the idle line, light or
   dark, the glow, the accent color and what it shows can all be changed, and the wisp
@@ -136,23 +138,24 @@ that widget removed, the wisp shows neither.
 
 ### Requirements
 
-- Plasma 6 on Wayland
-- CMake 3.22 or newer, a C++ compiler
-- Extra CMake Modules (ECM), libplasma 6, KIO and KService development files
+- Plasma 6.6 or newer on Wayland
+- CMake 3.22 or newer, a C++ compiler, gettext
+- Extra CMake Modules (ECM), libplasma 6, KDE Frameworks 6.8 or newer: KI18n,
+  KIO and KService development files
 - Qt 6.6 or newer: Qt Declarative (Quick, QML) development files
 - At runtime: layer-shell-qt (QML module `org.kde.layershell`), Kirigami,
-  KCMUtils and KDeclarative (for the settings page), and Plasma's own MPRIS,
-  task and notification models (part of plasma-workspace, which every Plasma
-  desktop has)
+  KWindowSystem, KCMUtils and KDeclarative (for the settings page), and
+  Plasma's own MPRIS, task, notification and calendar models (part of
+  plasma-workspace, which every Plasma desktop has)
 
 Package names differ between distributions. For example:
 
 ```sh
 # Arch Linux
-sudo pacman -S --needed base-devel cmake extra-cmake-modules qt6-declarative libplasma kio kservice layer-shell-qt kirigami kcmutils kdeclarative
+sudo pacman -S --needed base-devel cmake extra-cmake-modules qt6-declarative libplasma ki18n kio kservice layer-shell-qt kirigami kwindowsystem kcmutils kdeclarative
 
 # Fedora
-sudo dnf install cmake gcc-c++ extra-cmake-modules qt6-qtdeclarative-devel libplasma-devel kf6-kio-devel kf6-kservice-devel layer-shell-qt kf6-kirigami kf6-kcmutils kf6-kdeclarative
+sudo dnf install cmake gcc-c++ gettext extra-cmake-modules qt6-qtdeclarative-devel libplasma-devel kf6-ki18n-devel kf6-kio-devel kf6-kservice-devel layer-shell-qt kf6-kirigami kf6-kwindowsystem kf6-kcmutils kf6-kdeclarative
 ```
 
 CMake lists anything missing in its summary at the end of the configure step.
@@ -193,12 +196,13 @@ systemctl --user restart plasma-plasmashell.service
    ```
 
 The widget itself only hosts the wisp, so it stays out of sight: on the
-desktop it draws nothing, and in a panel or the system tray it is hidden. To
+desktop it draws nothing, and in a panel it is hidden. To
 move or remove it, enter edit mode (right-click the desktop, **Enter Edit
 Mode**), where its icon shows again.
 
-For now the wisp appears on the primary screen only, and each added widget
-opens its own wisp, so add it once.
+For now the wisp appears on the primary screen only (it follows when another
+one becomes the primary), and each added widget opens its own wisp, so add it
+once.
 
 ### Settings
 
@@ -226,7 +230,7 @@ need to restart the shell.
 | Show | All | Music and videos, file copies and other jobs, downloads and app progress, the notification glow, the notification summary; each can be turned off. |
 | Summary stays for | 5 seconds | How long a notification's summary stays in the capsule, 1 to 30 seconds. Hovering it keeps it longer. |
 | Calendar | Off | Shows the next event from the calendars ticked on the **Calendars** page, this many minutes before it starts (1 to 60, 10 by default). Needs kdepim-addons. |
-| Mail | On | Shows mail notifications as mail: sender, subject and how many came. Needs the notification summary. |
+| Mail | On | Shows mail notifications as mail: sender, subject and how many came. Off, they show as any other notification does. Needs the notification summary. |
 | Paused media | Goes after 2 minutes | How long paused music or video keeps the capsule up before the wisp goes back to the line. Browsers keep a paused player around after a video ends; this lets it go. Playing again brings it back. |
 
 ### Update
@@ -256,8 +260,11 @@ sudo cmake --build build --target uninstall
 ### Tests
 
 - `tests/unit/` checks the text and calendar helpers (`format.js`,
-  `events.js`), the launcher model, and that the version is the same in
-  every file. Run them with `ctest --test-dir build` after building.
+  `events.js`), the C++ module, that every setting is declared, used and
+  offered, that every text is translated, that the C++ module links to none
+  of Plasma's libraries (it would need a rebuild after some Plasma updates),
+  and that the version is the same in every file. Run them with
+  `ctest --test-dir build` after building.
 - `tests/preview/` runs the wisp's QML against small stand-ins for Plasma's
   modules and a pretend player, saves a picture of each state and checks
   the behavior. See [tests/preview/README.md](tests/preview/README.md).
@@ -266,6 +273,23 @@ sudo cmake --build build --target uninstall
   [tests/integration/README.md](tests/integration/README.md).
 
 GitHub runs all three on every push and pull request.
+
+### Translations
+
+The wisp speaks English and Turkish, and follows Plasma's language. Each
+language is one file, `po/<language>/*.po`; the texts in the code are the
+English ones. To add a language, say German:
+
+```sh
+name=plasma_applet_io.github.buyukcerci.plasmawisp
+mkdir po/de
+msginit -l de -i po/$name.pot -o po/de/$name.po
+```
+
+Translate that file (with Lokalize or Poedit, for example), add
+`Description[de]` to `package/metadata.json`, then build and install. After
+changing texts in the code, run `po/update.sh`, which brings all the files up
+to date, and fill in what is new; a unit test tells what is missing.
 
 ### Debugging
 
@@ -277,7 +301,7 @@ journalctl --user -f -u plasma-plasmashell.service
 
 ## Target
 
-- KDE Plasma 6 on Wayland (primary)
+- KDE Plasma 6.6 or newer on Wayland (primary)
 - Qt 6, KDE Frameworks 6
 
 ## License
@@ -362,17 +386,18 @@ by default:
 - **KMail:** add the Gmail account in KMail. KDE's new mail notifier then
   sends a notification with the sender, subject and folder. Clicking the
   wisp opens KMail, and starts it if it isn't running. To have the click
-  open that mail itself, turn on both **Show Action Buttons** and **Keep
-  Persistent Notification** in KMail under Settings → Configure KMail →
-  Accounts → Receiving → Other Actions… KMail's "Show mail" button only
-  works while its notification is open: without Keep Persistent
-  Notification it closes after a few seconds, and a later click only
-  brings KMail forward. When several mails arrive at once, KMail sends one
-  notification for all of them, and the click opens KMail. The settings
-  page warns while either KMail setting is off.
+  open that mail itself, turn on **Show Action Buttons** in KMail under
+  Settings → Configure KMail → Accounts → Receiving → Other Actions… The
+  click then does what the notification's "Show mail" button does, also
+  after Plasma's popup is gone. When several mails arrive at once, KMail
+  sends one notification for all of them, and the click opens KMail. The
+  settings page warns while that KMail setting is off.
 - **Gmail in the browser:** allow notifications for mail.google.com in the
   browser, and turn on desktop notifications in Gmail's settings. The tab
-  must be open. Clicking the wisp opens the mail in that tab.
+  must be open. Clicking the wisp opens the mail in that tab. Firefox
+  doesn't tell Plasma which site a notification comes from, so there it
+  shows as any other notification does; Chrome, Chromium, Brave, Edge and
+  Vivaldi do.
 
 The count is the number of new mails since you last clicked one (it resets
 after 30 minutes), not the unread count of the inbox, which would need the

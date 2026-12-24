@@ -52,7 +52,7 @@ ContentLayer {
 
         Text {
             visible: (compact.item?.percent ?? -1) >= 0
-            text: qsTr("%1%").arg(Math.round(compact.item?.percent ?? 0))
+            text: Format.percent(compact.item?.percent ?? 0)
             color: compact.tone.textFigures
             font.pixelSize: 13
             font.features: { "tnum": 1 }

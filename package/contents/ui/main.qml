@@ -17,8 +17,7 @@ import org.kde.plasma.plasmoid
  *
  * - On the desktop it has no background and draws nothing. In edit mode it
  *   shows its icon, so it can still be found, moved and removed.
- * - In a panel or the system tray it is marked hidden, which Plasma honours
- *   outside edit mode (the tray lists it under its hidden items).
+ * - In a panel it is marked hidden, which Plasma honours outside edit mode.
  *
  * Its keyboard shortcut (Configure > Keyboard Shortcuts) brings the wisp out
  * for a few seconds while a window has it tucked away.
@@ -37,7 +36,7 @@ PlasmoidItem {
         ? fullRepresentation
         : compactRepresentation
 
-    // Panels and the system tray, where it is hidden outside edit mode.
+    // A panel, where it is hidden outside edit mode.
     compactRepresentation: Kirigami.Icon {
         source: Plasmoid.icon
     }
@@ -61,6 +60,10 @@ PlasmoidItem {
         function onActivated(): void {
             controller.peek();
         }
+        // Removed, the widget lives on until its "Undo" notification closes.
+        function onDestroyedChanged(destroyed: bool): void {
+            controller.removed = destroyed;
+        }
     }
 
     // The wisp follows the settings as they change (config/main.xml).
@@ -81,9 +84,11 @@ PlasmoidItem {
         hideOnFullScreen: Plasmoid.configuration.hideOnFullScreen
         colorMode: Plasmoid.configuration.colorMode
         underWindow: Plasmoid.configuration.underWindow
+        corona: Plasmoid.containment?.corona ?? null
         // The desktop knows where the panels are; from a panel it is learned.
         availableScreenRect: Plasmoid.formFactor === PlasmaCore.Types.Planar
             ? (Plasmoid.containment?.availableScreenRect ?? Qt.rect(0, 0, 0, 0)) : Qt.rect(0, 0, 0, 0)
+        availableScreen: Plasmoid.containment?.screenGeometry ?? Qt.rect(0, 0, 0, 0)
         glowPercent: Plasmoid.configuration.glowPercent
         accentSource: Plasmoid.configuration.accentSource
         customAccent: Plasmoid.configuration.customAccent

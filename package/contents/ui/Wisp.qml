@@ -9,6 +9,7 @@ import QtQuick
 import QtQuick.Effects
 
 import "events.js" as Events
+import "format.js" as Format
 
 /*
  * The wisp itself (see docs/mockup).
@@ -28,7 +29,7 @@ import "events.js" as Events
  *   how long until it starts, with a Join button when it has a video
  *   meeting link; hovering shows its time, the next event and a button that
  *   hides it. With music playing, the music stays and a chip counts down
- *   instead (clicking the chip joins).
+ *   instead; hovering lists the event, with its buttons, above the music.
  * - Notifications: a short glow around the wisp and a shimmer across it
  *   (pulse()), then back to what it showed. With showNotice(), the capsule
  *   also shows the notification's icon, title and the start of its text for
@@ -76,15 +77,17 @@ Item {
     // or Qt.AlignRight; growUp when it hangs from the bottom of the screen.
     property int alignment: Qt.AlignHCenter
     property bool growUp: false
-    // The distance from the wisp to the screen edge it hangs from. The input
-    // area reaches to the edge, so the wisp is easy to hit with the pointer
-    // pushed against the edge.
+    // The distance from the wisp to the screen edge it hangs from, and
+    // whether the input area reaches to the edge, so the wisp is easy to hit
+    // with the pointer pushed against the edge.
     property real edgeGap: y
+    property bool reachesEdge: true
     // Out of the way of a window under it: the line only, taking no clicks.
     property bool tucked: false
 
     // The idle line's length and thickness. Hovering widens it a little.
     property real lineLength: 160
+    readonly property real hoveredLineLength: Math.round(lineLength * 1.375)
     property real lineThickness: 4
     // Show nothing while idle: no line, until something happens.
     property bool idleLineHidden: false
@@ -154,8 +157,8 @@ Item {
 
     // What the capsule shows: "line", "media", "event", "job" or "both"
     // (music with a chip: the coming event's countdown, else the job);
-    // expanded: "media", "event", "job" or "list". The event comes before
-    // jobs, whose trail still runs along the edge.
+    // expanded: "media", "event", "job", or "list" for more than one thing.
+    // The event comes before jobs, whose trail still runs along the edge.
     readonly property string collapsedMode: {
         if (!active || tucked) {
             return "line";
@@ -166,10 +169,10 @@ Item {
         return eventActive ? "event" : "job";
     }
     readonly property string expandedMode: {
-        if (eventActive && !mediaActive) {
-            return "event";
+        if ((mediaActive ? 1 : 0) + (eventActive ? 1 : 0) + activities.length > 1) {
+            return "list";
         }
-        return !jobsActive ? "media" : (!mediaActive && activities.length === 1) ? "job" : "list";
+        return eventActive ? "event" : jobsActive ? "job" : "media";
     }
 
     // How far all running jobs are together, 0 to 1 (an average, as in
@@ -234,16 +237,17 @@ Item {
     readonly property int coverStatus: coverProbe.status
 
     // The area that takes pointer input, in the parent's coordinates: from
-    // the screen edge to a little past the shape, so the thin line is easy
-    // to hit.
+    // the screen edge (see reachesEdge) to a little past the shape, so the
+    // thin line is easy to hit.
     readonly property rect hitRect: {
         if (!takesInput) {
             return Qt.rect(x, y, 0, 0);
         }
+        const toEdge = reachesEdge ? edgeGap : Math.min(edgeGap, 10);
         if (growUp) {
-            return Qt.rect(x - 8, y - 10, width + 16, height + 10 + edgeGap);
+            return Qt.rect(x - 8, y - 10, width + 16, height + 10 + toEdge);
         }
-        return Qt.rect(x - 8, y - edgeGap, width + 16, edgeGap + height + 10);
+        return Qt.rect(x - 8, y - toEdge, width + 16, toEdge + height + 10);
     }
 
     width: {
@@ -251,7 +255,7 @@ Item {
             return 380;
         }
         if (!active || tucked) {
-            return hovered ? Math.round(lineLength * 1.375) : lineLength;
+            return hovered ? hoveredLineLength : lineLength;
         }
         if (!expanded) {
             return collapsedMode === "both" ? 340 : 300;
@@ -565,11 +569,9 @@ Item {
                 if (wisp.eventActive) {
                     return Events.countdown(wisp.calendarEvent, wisp.calendarNow, true);
                 }
-                return (wisp.job?.percent ?? -1) >= 0 ? qsTr("%1%").arg(Math.round(wisp.job.percent)) : "";
+                return (wisp.job?.percent ?? -1) >= 0 ? Format.percent(wisp.job.percent) : "";
             }
-            chipClickable: wisp.eventActive && wisp.eventLink.length > 0
             onPlayPauseRequested: wisp.playPauseRequested()
-            onChipClicked: wisp.joinRequested(wisp.eventLink)
         }
 
         EventCompact {
@@ -613,6 +615,10 @@ Item {
             anchors.fill: parent
             shown: wisp.expanded && wisp.expandedMode === "list"
             tone: wisp.tone
+            event: wisp.calendarEvent
+            now: wisp.calendarNow
+            onJoinRequested: wisp.joinRequested(wisp.eventLink)
+            onDismissRequested: wisp.eventDismissed()
             items: wisp.activities
             mediaShown: wisp.mediaActive
             mediaArtUrl: wisp.mediaArtUrl

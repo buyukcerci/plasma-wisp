@@ -25,8 +25,9 @@ import io.github.buyukcerci.plasmawisp.private as Private
  *  2. Which of those plays the media, when there are several (two browser
  *     windows, say): the one whose title shows the track, since a browser
  *     titles its window after the active tab. The playing tab may not be the
- *     active one, so the last window seen showing the track comes next. The
- *     window used most recently is the last resort.
+ *     active one, so the last window seen showing the track comes next, then
+ *     one whose title has some of the track's words. The window used most
+ *     recently is the last resort.
  *
  * With Plasma Browser Integration (its browser extension and host), the
  * browser's media is a player of its own whose MPRIS Raise switches to the
@@ -48,12 +49,23 @@ QtObject {
         filterByActivity: false
     }
 
-    // The window last seen showing the player's track, by its window ids.
+    // The window last seen showing the player's track, by its window ids,
+    // and whether it showed all of it.
     property string rememberedWindow: ""
+    property bool rememberedFull: false
+
+    // How well a window shows the track, best first.
+    readonly property int showsFull: 4 // its title holds the track's
+    readonly property int showedFull: 3 // it did when last seen
+    readonly property int showsPart: 2 // its title has some of its words
+    readonly property int showedPart: 1
 
     // Words too common to tell two apps apart.
     readonly property var commonWords: ["org", "com", "net", "github", "kde", "gnome", "desktop",
         "browser", "player", "media", "app", "stable", "beta", "dev", "nightly", "bin"]
+    // Words that don't tell two titles apart.
+    readonly property var commonTitleWords: ["the", "and", "for", "with", "you", "feat", "official", "video", "audio",
+        "music", "lyric", "lyrics", "visualizer", "live", "full", "album", "youtube"]
 
     function normalized(text: var): string {
         return String(text || "").toLowerCase().replace(/^applications:/, "")
@@ -120,37 +132,42 @@ QtObject {
     }
 
     /*
-     * How well the window's title shows the player's track, from 0 to 1:
-     * 1 when it holds the whole track title, else the share of the track
-     * title's words in it, a little more when it also names the artist.
+     * How well the window's title shows the player's track: showsFull when
+     * it holds the track's title, or all of its words when they are several;
+     * showsPart when it has at least half of them, or a third and the
+     * artist; else 0.
      */
-    function titleMatch(player: var, index: var): real {
+    function titleMatch(player: var, index: var): int {
         const title = normalized(roleData(index, Qt.DisplayRole));
-        const track = normalized(player.track);
+        // A browser's own player may add the site's name.
+        const track = normalized(player.track).replace(/ [-–—|] youtube( music)?$/, "");
         if (title.length === 0 || track.length < 3) {
             return 0;
         }
         if (title.includes(track)) {
-            return 1;
+            return showsFull;
         }
-        const trackWords = words(track);
+        const telling = text => words(text).filter(word => !windows.commonTitleWords.includes(word));
+        const trackWords = telling(track);
         if (trackWords.length === 0) {
             return 0;
         }
-        const titleWords = words(title);
-        let score = trackWords.filter(word => titleWords.includes(word)).length / trackWords.length;
-        const artist = normalized(player.artist);
-        if (artist.length >= 3 && title.includes(artist)) {
-            score += 0.25;
+        const titleWords = telling(title);
+        const share = trackWords.filter(word => titleWords.includes(word)).length / trackWords.length;
+        if (share === 1 && trackWords.length >= 2) {
+            return showsFull;
         }
-        return Math.min(score, 1);
+        const artist = normalized(player.artist);
+        return share >= 0.5 || (share >= 0.3 && artist.length >= 3 && title.includes(artist)) ? showsPart : 0;
     }
 
-    // The player's best window as { index, owner, title, remembered, time },
-    // or null. Each is compared by those fields in that order. Without
-    // remember, the window remembered for the track counts for nothing.
+    // The player's best window as { index, owner, shows, time }, or null.
+    // Each is compared by those fields in that order. Without remember, the
+    // window remembered for the track counts for nothing.
     function bestWindow(player: var, remember: bool): var {
-        const keys = ["owner", "title", "remembered", "time"];
+        const keys = ["owner", "shows", "time"];
+        const remembered = !remember || windows.rememberedWindow.length === 0 ? 0
+            : windows.rememberedFull ? showedFull : showedPart;
         const ancestors = parentPids(player);
         let best = null;
         for (let row = 0; row < windows.tasks.rowCount(); ++row) {
@@ -166,9 +183,8 @@ QtObject {
             const candidate = {
                 index: index,
                 owner: owner,
-                title: titleMatch(player, index) >= 0.5 ? 1 : 0,
-                remembered: remember && windows.rememberedWindow.length > 0
-                            && windowKey(index) === windows.rememberedWindow ? 1 : 0,
+                shows: Math.max(titleMatch(player, index),
+                                remembered > 0 && windowKey(index) === windows.rememberedWindow ? remembered : 0),
                 time: lastActivated ? new Date(lastActivated).getTime() : 0,
             };
             const key = best ? keys.find(k => candidate[k] !== best[k]) : undefined;
@@ -179,14 +195,16 @@ QtObject {
         return best;
     }
 
-    // Remembers the window that shows the track now, if one does.
+    // Remembers the window that shows the track now, if one does. One that
+    // shows a part of it doesn't take the place of one that showed it all.
     function noteTrackWindow(): void {
         if (!windows.player || normalized(windows.player.track).length < 3) {
             return;
         }
         const best = bestWindow(windows.player, true);
-        if (best && best.title) {
+        if (best && (best.shows === showsFull || best.shows === showsPart)) {
             windows.rememberedWindow = windowKey(best.index);
+            windows.rememberedFull = best.shows === showsFull;
         }
     }
 
@@ -202,7 +220,7 @@ QtObject {
                      + ` (desktop entry "${player.desktopEntry}", pids ${player.instancePid}/${player.kdePid}):`,
                      `app ${roleData(best.index, TaskManager.AbstractTasksModel.AppId)},`,
                      `pid ${roleData(best.index, TaskManager.AbstractTasksModel.AppPid)},`,
-                     `owner ${best.owner}, title ${best.title}, remembered ${best.remembered}`);
+                     `owner ${best.owner}, shows the track ${best.shows}`);
         windows.tasks.requestActivate(best.index);
     }
 
@@ -231,7 +249,7 @@ QtObject {
                     player.Raise();
                 }
             }
-        } else if (tab && !best.title) {
+        } else if (tab && best.shows !== showsFull) {
             // No window shows the track yet: wait for the switched tab to
             // retitle its window, so two browser windows aren't mixed up.
             windows.tabTimer.start();
@@ -249,7 +267,7 @@ QtObject {
             return;
         }
         const best = bestWindow(player, true);
-        if (best && (best.title || timedOut)) {
+        if (best && (best.shows === showsFull || timedOut)) {
             windows.tabTimer.stop();
             activate(player, best);
         }

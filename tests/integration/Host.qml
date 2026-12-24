@@ -7,12 +7,63 @@
 // bridge, a property map from realkde.py; realkde.py takes its pictures of
 // the window itself.
 import QtQuick
+
+import org.kde.notificationmanager as NotificationManager
+
 import "ui"
 
 Item {
     WispController {
         id: controller
         systemAccent: "#3daee9"
+    }
+
+    // Stands for the Notifications widget: with a model of its own, the
+    // notification server starts, and this shows the popups, so to speak.
+    NotificationManager.Notifications {
+        id: popups
+        showJobs: false
+        showExpired: false
+
+        // What the widget does with a popup that has actions once its time
+        // is up: it goes, and the notification stays, actions and all.
+        function timeOut(): void {
+            while (rowCount() > 0) {
+                setData(index(0, 0), true, NotificationManager.Notifications.ExpiredRole);
+            }
+        }
+    }
+
+    // What realkde.py asks for: "name" or "name value", and a number so that
+    // the same thing can be asked for twice.
+    readonly property string command: bridge.command
+    onCommandChanged: {
+        const [, name, value] = command.split(" ");
+        if (name === "popups-time-out") {
+            popups.timeOut();
+        } else if (name === "click-notice") {
+            controller.window.wisp.noticeActivated(controller.window.wisp.notice);
+        } else if (name === "under-window") {
+            controller.underWindow = Number(value);
+        }
+    }
+
+    // Every title the capsule had, also for a moment.
+    property var titles: []
+    Connections {
+        target: controller.media
+        function onTitleChanged(): void {
+            titles.push(controller.media.title);
+            bridge.titles = JSON.stringify(titles);
+        }
+    }
+
+    property int frames: 0
+    Connections {
+        target: controller.window
+        function onFrameSwapped(): void {
+            frames += 1;
+        }
     }
 
     // A picture to test whether grabbing an item works here: Kirigami's
@@ -84,6 +135,11 @@ Item {
             bridge.accent = String(wisp.accentColor);
             bridge.windowRects = JSON.stringify(watch.windowRects);
             bridge.showingDesktop = watch.showingDesktop;
+            bridge.serverRuns = NotificationManager.Server.valid;
+            bridge.notice = wisp.notice ? [wisp.notice.kind, wisp.notice.sender ?? "", wisp.notice.summary].join("|") : "";
+            bridge.newMail = controller.newMail;
+            bridge.activities = JSON.stringify(wisp.activities.map(a => [a.title, a.percent]));
+            bridge.frames = frames;
             bridge.covers = JSON.stringify(covers(window.contentItem, []));
         }
     }

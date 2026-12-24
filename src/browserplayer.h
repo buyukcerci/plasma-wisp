@@ -32,7 +32,7 @@ class BrowserPlayer : public QObject
     Q_PROPERTY(quint32 browserPid READ browserPid WRITE setBrowserPid NOTIFY browserPidChanged)
     Q_PROPERTY(QObject *player READ player NOTIFY playerChanged)
 
-    Q_PROPERTY(QString track READ track NOTIFY changed)
+    Q_PROPERTY(QString track READ track NOTIFY trackChanged)
     Q_PROPERTY(QString artist READ artist NOTIFY changed)
     Q_PROPERTY(QString artUrl READ artUrl NOTIFY changed)
     Q_PROPERTY(QString identity READ identity NOTIFY changed)
@@ -86,17 +86,19 @@ public:
     Q_INVOKABLE void updatePosition();
 
     //! The values of a D-Bus a{sv} as it arrives, nested in a QDBusArgument
-    //! or not.
+    //! or not; empty when it is anything else.
     static QVariantMap toMap(const QVariant &value);
 
 Q_SIGNALS:
     void browserPidChanged();
     void playerChanged();
     void changed();
+    void trackChanged();
     void positionChanged();
 
 private Q_SLOTS:
     void onPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated);
+    void onSeeked(qlonglong position);
 
 private:
     void rescan();

@@ -16,16 +16,13 @@ QVariantMap MailNotifierSettings::read() const
     // which QSettings reads as its top level.
     const QString path = QStandardPaths::locate(QStandardPaths::GenericConfigLocation, QStringLiteral("akonadi_newmailnotifier_agentrc"));
     bool showButtons = false;
-    bool keepNotification = false;
     if (!path.isEmpty()) {
-        QSettings settings(path, QSettings::IniFormat);
+        const QSettings settings(path, QSettings::IniFormat);
         showButtons = settings.value(QStringLiteral("showButtonToDisplayMail"), false).toBool();
-        keepNotification = settings.value(QStringLiteral("keepPersistentNotification"), false).toBool();
     }
 
     return {
         {QStringLiteral("kmail"), kmail},
         {QStringLiteral("showButtons"), showButtons},
-        {QStringLiteral("keepNotification"), keepNotification},
     };
 }

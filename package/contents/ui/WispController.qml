@@ -10,6 +10,7 @@ import org.kde.kirigami as Kirigami
 import io.github.buyukcerci.plasmawisp.private as Private
 
 import "events.js" as Events
+import "format.js" as Format
 
 /*
  * Connects the activity sources to the wisp's window: what the wisp shows,
@@ -32,9 +33,10 @@ import "events.js" as Events
  * tabs along the top, the wisp by default steps aside: it tucks itself away
  * as a slim line at the screen edge that takes no clicks, and comes out for a
  * few seconds when something happens (a new track, play or pause, a job that
- * starts or ends, a notification) or when its keyboard shortcut is pressed
- * (peek()). Hovering it then keeps it out. It can instead make room, as a
- * panel does, or stay over the windows as it did before (underWindow).
+ * starts or ends, a notification, a calendar event that is due) or when its
+ * keyboard shortcut is pressed (peek()). Hovering it then keeps it out. It
+ * can instead make room, as a panel does, or stay over the windows as it did
+ * before (underWindow).
  *
  * The settings (package/contents/config/main.xml) come in as the properties
  * below; the defaults are the same as the settings' own. Each change takes
@@ -58,9 +60,16 @@ QtObject {
     // When a window lies under the wisp: 0 step aside, 1 make room (only at
     // the top or bottom center; elsewhere it steps aside), 2 stay over it.
     property int underWindow: 0
-    // The part of the screen free of panels, relative to the screen, when
-    // known (the desktop's own); else it is learned from maximized windows.
+    // The part of a screen free of panels, relative to the screen, and that
+    // screen, when known (the desktop the widget is on); else, or when the
+    // wisp is on another screen, it is learned from maximized windows.
     property rect availableScreenRect
+    property rect availableScreen
+
+    // Plasma's Corona, which knows the primary screen; may be null.
+    property QtObject corona: null
+    // The widget was removed (it can still be undone): no wisp.
+    property bool removed: false
 
     // Look.
     // 0: follow the color scheme (systemDark), 1: light, 2: dark.
@@ -139,16 +148,17 @@ QtObject {
             showBriefly();
         }
     }
-    property int runningCount: 0
-    property int endedCount: 0
-    onActivitiesChanged: {
-        const running = activities.filter(item => !item.ended).length;
-        const ended = activities.length - running;
-        if (running > runningCount || ended > endedCount) {
+    // The jobs, and which of them have ended: that is news too, and leaves
+    // the list itself as it was.
+    readonly property string jobNews: activities.map(item =>
+        `${item.key} ${item.status === "done" || item.status === "failed" ? "ended" : "started"}`).join("\n")
+    property var knownJobNews: []
+    onJobNewsChanged: {
+        const news = jobNews.length > 0 ? jobNews.split("\n") : [];
+        if (news.some(entry => !knownJobNews.includes(entry))) {
             showBriefly();
         }
-        runningCount = running;
-        endedCount = ended;
+        knownJobNews = news;
     }
 
     readonly property real sizeScale: Math.max(0.5, Math.min(2, sizePercent / 100))
@@ -192,6 +202,13 @@ QtObject {
         }
     }
 
+    // Asks for the colors of the cover, once it is loaded.
+    function readCover(): void {
+        if (window.wisp.coverStatus === Image.Ready) {
+            artColors.update();
+        }
+    }
+
     property MediaSource media: MediaSource {
         trackPosition: controller.mediaShown && controller.window.wisp.expanded
         pausedTimeout: Math.max(0, controller.pauseHideDelay) * 1000
@@ -219,10 +236,15 @@ QtObject {
         raiseApp: (desktopEntry, appName) => controller.playerWindows.raiseApp(desktopEntry, appName)
     }
 
-    // All jobs, newest first.
-    readonly property var activities: (showJobs ? jobs.items : [])
-        .concat(showDownloads ? appProgress.items : [])
-        .sort((a, b) => b.since - a.since)
+    // All jobs, newest first. An app that has its own row for a job
+    // (a browser with Plasma's extension, for a download) often puts the same
+    // progress on its task manager button; one row is enough.
+    readonly property var activities: {
+        const own = showJobs ? jobs.items : [];
+        const apps = own.map(item => item.desktopEntry).filter(entry => entry.length > 0);
+        return own.concat(showDownloads ? appProgress.items.filter(item => !apps.includes(item.desktopEntry)) : [])
+            .sort((a, b) => b.since - a.since);
+    }
 
     property NotificationPulse notificationPulse: NotificationPulse {
         enabled: controller.notificationGlow || controller.notificationSummary
@@ -258,27 +280,24 @@ QtObject {
     property CalendarSource calendar: CalendarSource {
         enabled: controller.calendarEvents
         leadMinutes: Math.max(1, Math.min(60, controller.calendarLeadMinutes))
-        onArrived: {
-            if (controller.notificationGlow) {
-                controller.window.wisp.pulse();
-            }
-        }
-        onStarted: {
-            if (controller.notificationGlow) {
-                controller.window.wisp.pulse();
-            }
-        }
+        onArrived: controller.announceEvent()
+        onStarted: controller.announceEvent()
     }
 
-    // The app to raise for a notification: KDE's mail notifier stands for
-    // KMail.
+    function announceEvent(): void {
+        if (notificationGlow) {
+            window.wisp.pulse();
+        }
+        showBriefly();
+    }
+
+    // Raises a notification's app.
     // A mail or calendar notification also does what clicking its popup
     // does (opens the mail, the event or the browser tab), raised over the
     // app's window. KDE's mail notifier stands for KMail, which starts if it
     // is not running.
     function raiseNotifier(notice: var): void {
-        const mailNotifier = notice.kind === "mail"
-            && /newmailnotifier/i.test(notice.notifyRcName + " " + notice.desktopEntry);
+        const mailNotifier = notice.kind === "mail" && Format.isKdeMailNotifier(notice);
         const raised = mailNotifier ? controller.playerWindows.raiseApp("org.kde.kmail2", "KMail")
             : controller.playerWindows.raiseApp(notice.desktopEntry, notice.appName);
         const opened = notice.kind !== "" && controller.notificationPulse.activate(notice);
@@ -302,6 +321,7 @@ QtObject {
 
     // How far panels keep windows from the screen's top and bottom edges.
     readonly property bool knowsAvailableArea: availableScreenRect.width > 0 && availableScreenRect.height > 0
+        && availableScreen === window.screenGeometry
     readonly property int topInset: knowsAvailableArea ? Math.max(0, availableScreenRect.y)
         : Math.max(0, fullScreenWatch.maximizedTop)
     readonly property int bottomInset: knowsAvailableArea
@@ -317,6 +337,8 @@ QtObject {
         position: controller.position
         edgeOffset: Math.max(0, controller.edgeOffset)
         sizeScale: controller.sizeScale
+        corona: controller.corona
+        up: !controller.removed
         hidden: controller.fullScreenWatch.fullScreen
         makeRoom: controller.makesRoom
         tucked: controller.tucked
@@ -376,7 +398,7 @@ QtObject {
         }
         function onJoinRequested(link: string): void {
             // Only a meeting link of the kinds the calendar offers.
-            if (link.length > 0 && Events.meetingLink(link) === link) {
+            if (Events.isMeetingLink(link)) {
                 Qt.openUrlExternally(link);
             }
         }
@@ -389,11 +411,16 @@ QtObject {
             if (status !== Image.Loading) {
                 console.info(`plasma-wisp: cover ${names[status] ?? status}: ${controller.media.artUrl}`);
             }
-            if (controller.window.wisp.coverStatus === Image.Ready) {
-                controller.artColors.update();
-            } else if (controller.window.wisp.coverStatus === Image.Error) {
+            if (status === Image.Ready) {
+                Qt.callLater(controller.readCover);
+            } else if (status === Image.Error) {
                 controller.hasArtAccent = false;
             }
+        }
+        // A cover that was shown before may come from the image cache: the
+        // image then goes from one to the other without leaving "ready".
+        function onMediaArtUrlChanged(): void {
+            Qt.callLater(controller.readCover);
         }
     }
 }

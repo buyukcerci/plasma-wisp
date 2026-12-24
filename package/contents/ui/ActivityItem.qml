@@ -26,8 +26,9 @@ QtObject {
     property string detail
     // A third line: amounts, speed, time left. May be empty.
     property string progressText
-    // The app behind it ("Dolphin").
+    // The app behind it ("Dolphin"), and its desktop entry, if known.
     property string owner
+    property string desktopEntry
     // 0 to 100, or -1 when unknown.
     property real percent: -1
     // "running", "paused", "done", "failed", or "gone" (ended without

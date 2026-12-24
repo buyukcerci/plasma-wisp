@@ -23,6 +23,11 @@ const QString s_path = u"/org/mpris/MediaPlayer2"_s;
 const QString s_rootInterface = u"org.mpris.MediaPlayer2"_s;
 const QString s_playerInterface = u"org.mpris.MediaPlayer2.Player"_s;
 const QString s_propertiesInterface = u"org.freedesktop.DBus.Properties"_s;
+// What the signals carry. Always given when connecting to them: without it,
+// QtDBus also hands over messages of the same name with other types in them,
+// and crashes, with the whole shell, when it makes the slot's types of them.
+const QString s_changedSignature = u"sa{sv}as"_s;
+const QString s_seekedSignature = u"x"_s;
 
 QVariant unwrap(const QVariant &value)
 {
@@ -38,9 +43,15 @@ BrowserPlayer::BrowserPlayer(QObject *parent)
     , m_watcher(u"org.mpris.MediaPlayer2*"_s, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange)
 {
     connect(&m_watcher, &QDBusServiceWatcher::serviceOwnerChanged, this, [this](const QString &service) {
-        if (service != s_integration) {
-            rescan();
+        if (service == s_integration) {
+            return;
         }
+        if (service == m_service) {
+            // It left, or has already come back as someone new: nothing
+            // known about it holds any more.
+            follow(QString());
+        }
+        rescan();
     });
 }
 
@@ -68,8 +79,14 @@ QVariantMap BrowserPlayer::toMap(const QVariant &value)
 {
     const QVariant plain = unwrap(value);
     if (plain.userType() == qMetaTypeId<QDBusArgument>()) {
+        // Reading any other type as a map crashes in libdbus, and with it
+        // the shell, so a player's malformed message must not get there.
+        const auto argument = plain.value<QDBusArgument>();
+        if (argument.currentType() != QDBusArgument::MapType || argument.currentSignature() != "a{sv}"_L1) {
+            return {};
+        }
         QVariantMap map;
-        plain.value<QDBusArgument>() >> map;
+        argument >> map;
         return map;
     }
     return plain.toMap();
@@ -105,9 +122,12 @@ void BrowserPlayer::follow(const QString &service)
                        s_path,
                        s_propertiesInterface,
                        u"PropertiesChanged"_s,
+                       s_changedSignature,
                        this,
                        SLOT(onPropertiesChanged(QString, QVariantMap, QStringList)));
+        bus.disconnect(m_service, s_path, s_playerInterface, u"Seeked"_s, s_seekedSignature, this, SLOT(onSeeked(qlonglong)));
     }
+    const QString oldTrack = track();
     m_service = service;
     m_instancePid = m_browserPid;
     m_root.clear();
@@ -119,11 +139,17 @@ void BrowserPlayer::follow(const QString &service)
                     s_path,
                     s_propertiesInterface,
                     u"PropertiesChanged"_s,
+                    s_changedSignature,
                     this,
                     SLOT(onPropertiesChanged(QString, QVariantMap, QStringList)));
+        // Browsers don't announce changes of Position, only jumps.
+        bus.connect(m_service, s_path, s_playerInterface, u"Seeked"_s, s_seekedSignature, this, SLOT(onSeeked(qlonglong)));
         fetchAll();
     }
     Q_EMIT changed();
+    if (track() != oldTrack) {
+        Q_EMIT trackChanged();
+    }
     Q_EMIT positionChanged();
     Q_EMIT playerChanged();
 }
@@ -160,8 +186,16 @@ void BrowserPlayer::onPropertiesChanged(const QString &interface, const QVariant
     }
 }
 
+void BrowserPlayer::onSeeked(qlonglong position)
+{
+    m_position = position;
+    Q_EMIT positionChanged();
+}
+
 void BrowserPlayer::apply(const QVariantMap &values)
 {
+    const QString oldTrack = track();
+    const int oldStatus = playbackStatus();
     for (auto it = values.cbegin(); it != values.cend(); ++it) {
         if (it.key() == u"Metadata"_s) {
             m_metadata = toMap(it.value());
@@ -173,6 +207,12 @@ void BrowserPlayer::apply(const QVariantMap &values)
         }
     }
     Q_EMIT changed();
+    if (track() != oldTrack) {
+        Q_EMIT trackChanged();
+    }
+    if (playbackStatus() != oldStatus && !values.contains(u"Position"_s)) {
+        updatePosition();
+    }
 }
 
 QString BrowserPlayer::track() const
@@ -290,8 +330,17 @@ void BrowserPlayer::call(const QString &method)
         return;
     }
     const bool root = method == u"Raise"_s;
-    QDBusConnection::sessionBus().asyncCall(
+    const QDBusPendingCall call = QDBusConnection::sessionBus().asyncCall(
         QDBusMessage::createMethodCall(m_service, s_path, root ? s_rootInterface : s_playerInterface, method));
+    if (method == u"Next"_s || method == u"Previous"_s) {
+        // Previous may restart the same track, which changes only the
+        // position.
+        auto *watcher = new QDBusPendingCallWatcher(call, this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+            watcher->deleteLater();
+            updatePosition();
+        });
+    }
 }
 
 void BrowserPlayer::Play()

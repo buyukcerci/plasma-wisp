@@ -24,7 +24,7 @@ Row {
         size: buttons.size
         iconSize: 11
         iconName: buttons.item?.paused ? "play" : "pause"
-        text: buttons.item?.paused ? qsTr("Resume") : qsTr("Pause")
+        text: buttons.item?.paused ? i18nc("@action:button a job", "Resume") : i18nc("@action:button a job", "Pause")
         onClicked: buttons.item?.pauseToggleRequested()
     }
     IconButton {
@@ -33,7 +33,7 @@ Row {
         size: buttons.size
         iconSize: 11
         iconName: "close"
-        text: qsTr("Cancel")
+        text: i18nc("@action:button a job", "Cancel")
         onClicked: buttons.item?.cancelRequested()
     }
 }

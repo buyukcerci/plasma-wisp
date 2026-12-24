@@ -63,7 +63,7 @@ ContentLayer {
             tone: compact.tone
             iconName: "video"
             iconSize: 15
-            text: qsTr("Join")
+            text: i18nc("@action:button a video meeting", "Join")
             onClicked: compact.joinRequested()
         }
 
