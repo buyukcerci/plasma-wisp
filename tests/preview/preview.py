@@ -712,8 +712,10 @@ def main():
                            dict(other, title="Second Wind (Remastered) - Brave")], track="The Second Wind of Autumn")
         check(seen == 1, f"another track: the window that shows a part of it, not the last track's ({seen})")
         # A title of nothing but words that many titles have, in another order.
-        seen = raise_with([dict(other, title="Band: Full Album Live - Brave"),
-                           dict(playing, title="News - Brave", lastActivated=5000)], track="Live (Full Album)")
+        # (Two windows not seen before, so none is remembered.)
+        seen = raise_with([dict(other, id="album", title="Band: Full Album Live - Brave"),
+                           dict(playing, id="news", title="News - Brave", lastActivated=5000)],
+                          track="Live (Full Album)")
         check(seen == 0, f"a title of common words only: the window that has them all ({seen})")
         move(cx, 250)
         warnings[:] = [w for w in warnings if "plasma-wisp:" not in w]
