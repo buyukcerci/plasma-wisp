@@ -63,7 +63,7 @@ set_tests_properties(qmltests-uk PROPERTIES SKIP_RETURN_CODE 77
 
 # In a time zone where daylight saving time starts at midnight.
 add_test(NAME qmltests-dst COMMAND qmltests -input ${CMAKE_CURRENT_SOURCE_DIR}/qml-dst)
-set_tests_properties(qmltests-dst PROPERTIES
+set_tests_properties(qmltests-dst PROPERTIES SKIP_REGULAR_EXPRESSION "doesn't know Beirut"
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LC_ALL=C.UTF-8;LANGUAGE=en_US;TZ=Asia/Beirut")
 
 # The settings: every one is declared, read by the plasmoid and offered on

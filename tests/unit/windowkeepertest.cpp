@@ -81,9 +81,10 @@ Q_SIGNALS:
 };
 
 // Runs with three screens (see main()): Qt's primary one, one to the right of
-// it, and one that lies over the first. That is for a window that moves from
-// one to the other: the offscreen platform puts a window back on the screen
-// its position is on, and layer-shell surfaces have no position.
+// it, and one that lies over the first. The offscreen platform puts a window
+// back on the screen its position is on, a moment later, and a layer-shell
+// surface has no position but 0,0. So the one to the right only tells where a
+// window is made, and what happens later is looked at on the other two.
 class WindowKeeperTest : public QObject
 {
     Q_OBJECT
@@ -127,6 +128,7 @@ private Q_SLOTS:
     {
         const QRect first = screenGeometry(u"first"_s);
         const QRect right = screenGeometry(u"right"_s);
+        const QRect over = screenGeometry(u"over"_s);
         QCOMPARE(QGuiApplication::primaryScreen()->name(), u"first"_s);
         QCOMPARE(right.x(), first.width());
         FakeCorona corona;
@@ -142,10 +144,14 @@ private Q_SLOTS:
         // Its first look at the screens is over: from here on, only what the
         // corona tells makes it look again.
         QTest::qWait(600);
-        QCOMPARE(screenOf(window), u"right"_s);
 
-        // Another one is made primary in the display settings.
-        corona.setScreens({first, right});
+        // Another one is made primary in the display settings, and another.
+        corona.setScreens({over, first});
+        QTRY_COMPARE(screenOf(window), u"over"_s);
+        QVERIFY(window.isVisible());
+        QTest::qWait(600);
+        QCOMPARE(screenOf(window), u"over"_s);
+        corona.setScreens({first, over});
         QTRY_COMPARE(screenOf(window), u"first"_s);
         QVERIFY(window.isVisible());
 
@@ -154,6 +160,7 @@ private Q_SLOTS:
         QTest::qWait(600);
         QCOMPARE(screenOf(window), u"first"_s);
         QVERIFY(window.isVisible());
+        QCOMPARE(Plasma::Containment::s_askedInVain, 0);
     }
 
     void hearsOfScreensFromAnyPlasma()
@@ -218,7 +225,7 @@ private Q_SLOTS:
 
 int main(int argc, char **argv)
 {
-    // Two screens for Qt's offscreen platform.
+    // Three screens for Qt's offscreen platform.
     qputenv("QT_QPA_PLATFORM", QByteArrayLiteral("offscreen:configfile=" WISP_SCREENS));
     QGuiApplication app(argc, argv);
     WindowKeeperTest test;
