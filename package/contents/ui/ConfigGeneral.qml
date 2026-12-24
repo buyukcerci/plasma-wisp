@@ -211,6 +211,12 @@ KCM.SimpleKCM {
                 snapMode: QQC2.Slider.SnapAlways
                 value: page.cfg_glowPercent
                 onMoved: page.cfg_glowPercent = Math.round(value)
+                // Assistive technology sets the value without moving it.
+                onValueChanged: {
+                    if (value !== Math.max(from, Math.min(to, page.cfg_glowPercent))) {
+                        page.cfg_glowPercent = Math.round(value);
+                    }
+                }
             }
             QQC2.Label {
                 text: glowSlider.value === 0 ? i18n("Off") : i18nc("a percentage", "%1%", Math.round(glowSlider.value))

@@ -12,7 +12,7 @@
 // so a stray link in an invitation (Zoom's download page, a help article) is
 // never offered as "Join".
 const meetings = [
-    { host: /^meet\.google\.com$/, path: /^\/(lookup\/[\w-]+|[a-z]{3}-?[a-z]{4}-?[a-z]{3})(?![\w-])/i },
+    { host: /^meet\.google\.com$/, path: /^\/(lookup\/[\w-]+|[a-z]{3}-?[a-z]{4}-?[a-z]{3})\/?([?#]|$)/i },
     { host: /^([a-z0-9-]+\.)*zoom(\.us|gov\.com)$/, path: /^\/(j|s|w|my|wc)\/[^\/?#]/i },
     { host: /^teams\.(microsoft|live)\.com$/, path: /^\/(l\/meetup-join|meet)\/[^\/?#]/i },
     { host: /^([a-z0-9-]+\.)*webex\.com$/, path: /^\/((meet|join)\/[^\/?#]|[^?#]*(\/j\.php\?|\/joinservice\/|\/meeting\/))/i },
@@ -25,11 +25,15 @@ const meetings = [
 const longestLink = 2048;
 const longestText = 100000;
 
+// A "." or ".." in a path, with which a browser goes to another page than the
+// path begins with. It takes "\" for "/", and "%2e" for ".".
+const dots = /[\/\\](\.|%2e){1,2}([\/\\?#]|$)/i;
+
 // Whether link is a video meeting's.
 function isMeetingLink(link) {
-    const parts = /^https:\/\/([^\/?#]+)(.*)$/i.exec(String(link || ""));
-    return parts !== null && link.length <= longestLink
-        && meetings.some(service => service.host.test(parts[1].toLowerCase()) && service.path.test(parts[2]));
+    const parts = /^https:\/\/([^\/?#]+)([^?#]*)(.*)$/i.exec(String(link || ""));
+    return parts !== null && link.length <= longestLink && !dots.test(parts[2])
+        && meetings.some(service => service.host.test(parts[1].toLowerCase()) && service.path.test(parts[2] + parts[3]));
 }
 
 // The first video meeting link in some text (an event's description or
@@ -164,7 +168,10 @@ function countdown(event, now, short) {
     if (minutes > 0) {
         if (minutes >= 60) {
             const hours = Math.floor(minutes / 60);
-            return short ? i18nc("time until an event, short: hours", "%1 h", hours)
+            if (short) {
+                return i18nc("time until an event, short: hours", "%1 h", hours);
+            }
+            return minutes % 60 === 0 ? i18nc("time until an event: hours", "in %1 h", hours)
                 : i18nc("time until an event: hours, minutes", "in %1 h %2 min", hours, minutes % 60);
         }
         return short ? i18nc("time until an event, short: minutes", "%1 min", minutes)
@@ -174,6 +181,22 @@ function countdown(event, now, short) {
         return i18nc("an event starts now", "Now");
     }
     return i18nc("an event started this many minutes ago", "Started %1 min ago", -minutes);
+}
+
+// Noon of the day that is offset days after time's (ms since the epoch).
+// Stands for that day. Its midnight doesn't: in some time zones daylight
+// saving time starts at midnight, and the one asked for is the evening before.
+function noon(time, offset) {
+    const day = new Date(time);
+    return new Date(day.getFullYear(), day.getMonth(), day.getDate() + offset, 12);
+}
+
+// When the day after time's begins, in ms since the epoch.
+function nextDay(time) {
+    const tomorrow = noon(time, 1);
+    const at = hour => new Date(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate(), hour);
+    const midnight = at(0);
+    return (midnight.getDate() === tomorrow.getDate() ? midnight : at(1)).getTime();
 }
 
 // A time of day in the desktop's format ("14:00", "2:00 PM").

@@ -705,6 +705,16 @@ def main():
         seen = raise_with([dict(other, title="Midnight Oil on tour - Brave", lastActivated=5000),
                            dict(playing, title="Recipes - Brave")])
         check(seen == 1, f"a part of the title doesn't outdo the window last seen with all of it ({seen})")
+        # The next track plays in the other window, whose title has a part of
+        # it: the first one showed all of the last track, which says nothing now.
+        raise_with([dict(playing, title="Midnight Drive - Brave", lastActivated=5000), dict(other, title="News - Brave")])
+        seen = raise_with([dict(playing, title="Recipes - Brave", lastActivated=5000),
+                           dict(other, title="Second Wind (Remastered) - Brave")], track="The Second Wind of Autumn")
+        check(seen == 1, f"another track: the window that shows a part of it, not the last track's ({seen})")
+        # A title of nothing but words that many titles have, in another order.
+        seen = raise_with([dict(other, title="Band: Full Album Live - Brave"),
+                           dict(playing, title="News - Brave", lastActivated=5000)], track="Live (Full Album)")
+        check(seen == 0, f"a title of common words only: the window that has them all ({seen})")
         move(cx, 250)
         warnings[:] = [w for w in warnings if "plasma-wisp:" not in w]
 
@@ -766,19 +776,31 @@ def main():
         ok, why = cover_shown(ORANGE)
         check(ok and accent_is(ORANGE), f"another player takes over: its cover ({why}, {accent()})")
         # A live stream: browsers report the largest 64-bit length.
-        browser_player.set(length=9223372036854775807.0, position=346000000.0)
+        endless = 9223372036854775807.0
+        browser_player.set(length=endless, position=346000000.0)
         wait(300)
         check(wisp.property("mediaLength") == 0, f"live stream: no length, no progress ({wisp.property('mediaLength')})")
+        # Every video has a length of its own, which a browser's two players
+        # tell alike but for the rounding.
+        lengths = {}
+
+        def video(player, title, **more):
+            """Puts a player on another video. Only naming it (set(track=...))
+            leaves it on the one it is on, as when a page names a preview while
+            its music plays."""
+            length = lengths.setdefault(title.removesuffix(" - YouTube"), 61.7e6 + 13.1e6 * len(lengths))
+            player.set(**{"track": title, "length": length + (312 if player is brave_own else 0), **more})
+
         # Plasma's choice stays on a browser's own player, which gives the
         # browser's icon as the cover, while Plasma Browser Integration plays the
         # same tab for that browser: the integration's player is used.
         brave_own = FakePlayer()
-        brave_own.set(track="Duvet - YouTube", artist="", identity="Brave Origin", desktopEntry="brave-origin",
-                      instancePid=2417, artUrl=server.url("grey.png"), playbackStatus=PLAYING)
+        video(brave_own, "Duvet - YouTube", artist="", identity="Brave Origin", desktopEntry="brave-origin",
+              instancePid=2417, artUrl=server.url("grey.png"), playbackStatus=PLAYING)
         integration = FakePlayer()
-        integration.set(track="Duvet", artist="Boa", identity="Brave Origin",
-                        desktopEntry="org.kde.plasma.browser_integration.host", instancePid=45148, kdePid=0,
-                        artUrl=server.url("orange.png"), playbackStatus=PLAYING)
+        video(integration, "Duvet", artist="Boa", identity="Brave Origin",
+              desktopEntry="org.kde.plasma.browser_integration.host", instancePid=45148, kdePid=0,
+              artUrl=server.url("orange.png"), playbackStatus=PLAYING)
         mpris_test.setProperty("players", [brave_own, integration])
         mpris_test.setProperty("player", brave_own)
         wait(1000)
@@ -801,13 +823,12 @@ def main():
               f"({why}, {wisp.property('mediaTitle')})")
         # Another track in the browser's own player, which the integration has
         # not seen: its own title and cover.
-        brave_own.set(track="Kick stream - Kick")
+        video(brave_own, "Kick stream - Kick", length=endless)
         wait(1000)
         ok, why = cover_shown(GREY)
         check(ok and wisp.property("mediaTitle") == "Kick stream - Kick",
               f"another tab plays: the browser's own title and cover ({why}, {wisp.property('mediaTitle')})")
-        brave_own.set(track="Duvet - YouTube")
-        brave_own.set(playbackStatus=PAUSED)
+        video(brave_own, "Duvet - YouTube", playbackStatus=PAUSED)
         wait(1000)
         check(wisp.property("mediaTitle") == "Duvet", f"both paused: the integration's again ({wisp.property('mediaTitle')})")
         integration.set(playbackStatus=PLAYING)
@@ -822,14 +843,14 @@ def main():
         # YouTube's home page takes the integration over, and it stays there.
         browser_player_test = engine.singletonInstance("io.github.buyukcerci.plasmawisp.private", "BrowserPlayerTest")
         browser_player_test.setProperty("player", brave_own)
-        integration.set(track="Duvet", artUrl=server.url("orange.png"), playbackStatus=PLAYING)
+        video(integration, "Duvet", artUrl=server.url("orange.png"), playbackStatus=PLAYING)
         mpris_test.setProperty("players", [integration])
         mpris_test.setProperty("player", integration)
         wait(1000)
         ok, why = cover_shown(ORANGE)
         check(ok and wisp.property("mediaTitle") == "Duvet", f"integration shown, same track: its cover ({why})")
         # The preview is muted, and the integration says so with volume 0.
-        integration.set(track="Some other video", artUrl=server.url("teal.png"), volume=0.0)
+        video(integration, "Some other video", artUrl=server.url("teal.png"), volume=0.0)
         wait(1000)
         ok, why = cover_shown(ORANGE)
         check(ok and wisp.property("mediaTitle") == "Duvet" and accent_is(ORANGE),
@@ -842,16 +863,16 @@ def main():
               f"preview over: still the music ({why}, {wisp.property('mediaTitle')}, {accent()})")
         # An unmuted video that plays while the music is paused does take over.
         brave_own.set(playbackStatus=PAUSED)
-        integration.set(track="A video", volume=1.0, playbackStatus=PLAYING)
+        video(integration, "A video", volume=1.0, playbackStatus=PLAYING)
         wait(1000)
         check(wisp.property("mediaTitle") == "A video",
               f"a video with sound, the music paused: the video ({wisp.property('mediaTitle')})")
         # The page names the preview to the browser's own player too, while the
         # music goes on: both players show the preview, but the music is heard.
-        integration.set(track="Duvet", artUrl=server.url("orange.png"), playbackStatus=PLAYING)
+        video(integration, "Duvet", artUrl=server.url("orange.png"), playbackStatus=PLAYING)
         brave_own.set(playbackStatus=PLAYING)
         wait(1000)
-        integration.set(track="Some other video", artUrl=server.url("teal.png"), volume=0.0)
+        video(integration, "Some other video", artUrl=server.url("teal.png"), volume=0.0)
         brave_own.set(track="Some other video - YouTube")
         wait(1000)
         ok, why = cover_shown(ORANGE)
@@ -879,7 +900,7 @@ def main():
         move(cx, 250)
         wait(800)
         # A second preview, told by the integration first.
-        integration.set(track="Third video", artUrl=server.url("grey.png"), playbackStatus=PLAYING)
+        video(integration, "Third video", artUrl=server.url("grey.png"), playbackStatus=PLAYING)
         wait(100)
         check(wisp.property("mediaTitle") == "Duvet", f"another preview: the music ({wisp.property('mediaTitle')})")
         brave_own.set(track="Third video - YouTube")
@@ -888,7 +909,7 @@ def main():
         check(ok and wisp.property("mediaTitle") == "Duvet",
               f"named by both: the music, with its own cover ({why}, {wisp.property('mediaTitle')})")
         brave_own.set(track="Duvet - YouTube")
-        integration.set(track="Duvet", artUrl=server.url("orange.png"), playbackStatus=PLAYING, volume=1.0)
+        video(integration, "Duvet", artUrl=server.url("orange.png"), playbackStatus=PLAYING, volume=1.0)
         brave_own.set(playbackStatus=PLAYING)
         wait(1000)
         ok, why = cover_shown(ORANGE)
@@ -904,7 +925,7 @@ def main():
         title_timer.start(20)
         brave_own.set(track="Fourth video - YouTube")
         wait(200)
-        integration.set(track="Fourth video", artUrl=server.url("teal.png"), volume=0.0)
+        video(integration, "Fourth video", artUrl=server.url("teal.png"), volume=0.0)
         wait(900)
         title_timer.stop()
         check(set(titles) == {"Duvet"}, f"a preview told in steps: the music's title throughout ({set(titles)})")
@@ -915,17 +936,17 @@ def main():
         title_timer.start(20)
         brave_own.set(track="Another preview - YouTube")
         wait(200)
-        integration.set(track="Another preview", volume=0.0, playbackStatus=PLAYING)
+        video(integration, "Another preview", volume=0.0, playbackStatus=PLAYING)
         wait(900)
         title_timer.stop()
         check(set(titles) == {"Duvet"}, f"and another after it: the music's title throughout ({set(titles)})")
         # The next song, told the same way.
-        integration.set(track="Duvet", artUrl=server.url("orange.png"), volume=1.0)
+        video(integration, "Duvet", artUrl=server.url("orange.png"), volume=1.0)
         brave_own.set(track="Duvet - YouTube")
         wait(800)
-        brave_own.set(track="Twilight - YouTube")
+        video(brave_own, "Twilight - YouTube")
         wait(200)
-        integration.set(track="Twilight", artUrl=server.url("teal.png"))
+        video(integration, "Twilight", artUrl=server.url("teal.png"))
         wait(100)
         check(wisp.property("mediaTitle") == "Twilight", f"the next song: its title ({wisp.property('mediaTitle')})")
         wait(700)
@@ -934,15 +955,15 @@ def main():
         # The one after it, told by the integration first.
         titles.clear()
         title_timer.start(20)
-        integration.set(track="Everlong", artUrl=server.url("orange.png"))
+        video(integration, "Everlong", artUrl=server.url("orange.png"))
         wait(100)
-        brave_own.set(track="Everlong - YouTube")
+        video(brave_own, "Everlong - YouTube")
         wait(700)
         title_timer.stop()
         check(set(titles) <= {"Twilight", "Everlong"} and titles[-1] == "Everlong",
               f"the next, the other way round: never with the site's name ({set(titles)})")
-        integration.set(track="Twilight", artUrl=server.url("teal.png"))
-        brave_own.set(track="Twilight - YouTube")
+        video(integration, "Twilight", artUrl=server.url("teal.png"))
+        video(brave_own, "Twilight - YouTube")
         wait(700)
         # The user mutes the page itself: what comes next there is no
         # preview.
@@ -950,24 +971,135 @@ def main():
         wait(800)
         check(wisp.property("mediaTitle") == "Twilight", f"muted: the same song ({wisp.property('mediaTitle')})")
         for song in ("Cyberia", "Anemone"):
-            integration.set(track=song, artUrl=server.url("orange.png"))
-            brave_own.set(track=f"{song} - YouTube")
+            video(integration, song, artUrl=server.url("orange.png"))
+            wait(150)
+            video(brave_own, f"{song} - YouTube")
             wait(800)
             check(wisp.property("mediaTitle") == song and wisp.property("mediaLength") > 0,
                   f"muted, the next song: {song} ({wisp.property('mediaTitle')})")
         # Sound on again, then a preview: the music stays.
         integration.set(volume=1.0)
         wait(500)
-        integration.set(track="Fifth video", volume=0.0)
+        video(integration, "Fifth video", volume=0.0)
         brave_own.set(track="Fifth video - YouTube")
         wait(700)
         check(wisp.property("mediaTitle") == "Anemone", f"heard again, a preview: the music ({wisp.property('mediaTitle')})")
+        # A preview on a page the user muted is one all the same.
+        def heard_again(title="Duvet"):
+            """The page plays its music aloud, and both players tell so."""
+            video(integration, title, artUrl=server.url("orange.png"), volume=1.0, playbackStatus=PLAYING)
+            video(brave_own, f"{title} - YouTube", playbackStatus=PLAYING)
+            wait(900)
+
+        def titles_during(*steps, after=1200):
+            """Every title the capsule has while these steps are taken (each a
+            pause in ms, or something to call), and for a while after."""
+            titles[:] = [wisp.property("mediaTitle")]
+            title_timer.start(20)
+            for step in (*steps, after):
+                wait(step) if isinstance(step, int) else step()
+            title_timer.stop()
+            return set(titles)
+
+        def name_both(title):
+            """The page changes the name of what it plays."""
+            integration.set(track=title)
+            brave_own.set(track=f"{title} - YouTube")
+
+        heard_again()
+        integration.set(volume=0.0)
+        wait(500)
+        video(integration, "Cyberia")
+        video(brave_own, "Cyberia - YouTube")
+        wait(800)
+        video(integration, "Sixth video")
+        brave_own.set(track="Sixth video - YouTube")
+        wait(1000)
+        check(wisp.property("mediaTitle") == "Cyberia" and media_player() is brave_own,
+              f"a preview on a page the user muted: the song that plays there ({wisp.property('mediaTitle')})")
+
+        # The preview starts under the music's title, which is the page's, and
+        # the page names it late.
+        for number, late in enumerate((250, 450, 900)):
+            heard_again()
+            name = f"Late video {number}"
+            seen = titles_during(
+                lambda: video(integration, name, track="Duvet", artUrl=server.url("teal.png"), volume=0.0), late,
+                lambda: brave_own.set(track=f"{name} - YouTube"), 200, lambda: integration.set(track=name))
+            check(seen == {"Duvet"} and media_player() is brave_own,
+                  f"a preview the page names after {late} ms: the music's title throughout ({seen})")
+        # Or never does: Pause is for the music, and Play too.
+        heard_again()
+        video(integration, "Unnamed video", track="Duvet", volume=0.0)
+        wait(1000)
+        check(media_player() is brave_own, "a preview the page never names: the buttons work the music")
+        brave_own.set(playbackStatus=PAUSED)
+        integration.set(playbackStatus=PAUSED)
+        wait(500)
+        check(media_player() is brave_own, "and still do with both paused")
+        # The page names it before it plays, while it loads.
+        heard_again()
+        name_both("Early video")
+        wait(1500)
+        video(integration, "Early video", artUrl=server.url("teal.png"), volume=0.0)
+        wait(100)
+        early = wisp.property("mediaTitle")
+        wait(1000)
+        ok, why = cover_shown(ORANGE)
+        check(ok and early == wisp.property("mediaTitle") == "Duvet" and media_player() is brave_own,
+              f"a preview named before it plays: the music once it does ({early}, {wisp.property('mediaTitle')}, {why})")
+        # Paused and played again during a preview: the page may leave its name
+        # on the music.
+        seen = titles_during(
+            lambda: brave_own.set(playbackStatus=PAUSED), 700,
+            lambda: brave_own.set(playbackStatus=PLAYING),
+            lambda: video(integration, "Duvet", track="Early video", volume=1.0, playbackStatus=PLAYING))
+        check(seen == {"Duvet"}, f"the music paused and played on, under the preview's name: its own title ({seen})")
+        # A name the page corrects is taken, after a while.
+        heard_again("Cyberia")
+        name_both("Its real name")
+        wait(5600)
+        video(integration, "Seventh video", volume=0.0)
+        wait(700)
+        check(wisp.property("mediaTitle") == "Its real name",
+              f"the page corrected the music's title: that one stays with a preview ({wisp.property('mediaTitle')})")
+        # The music was paused before the preview starts, in the same tab.
+        heard_again()
+        integration.set(playbackStatus=PAUSED)
+        brave_own.set(playbackStatus=PAUSED)
+        wait(700)
+        seen = titles_during(
+            lambda: video(integration, "Eighth video", track="Duvet", volume=0.0, playbackStatus=PLAYING), 300,
+            lambda: brave_own.set(track="Eighth video - YouTube"), 100,
+            lambda: integration.set(track="Eighth video"))
+        check(seen == {"Duvet"} and media_player() is brave_own,
+              f"music paused, then a preview: still the music, for Play to go on with ({seen})")
+        # The next song loads, with a preview left over from before.
+        heard_again()
+        video(integration, "Ninth video", volume=0.0)
+        brave_own.set(track="Ninth video - YouTube")
+        wait(500)
+        integration.set(playbackStatus=PAUSED)
+        seen = titles_during(lambda: brave_own.set(track="", length=0.0, playbackStatus=STOPPED), after=1000)
+        check(seen == {"Duvet"} and media_player() is brave_own and wisp.property("mediaActive"),
+              f"the next song loads: the last one stays a moment, not the preview ({seen})")
+        wait(1500)
+        check(not wisp.property("mediaActive"), "it takes long: the line, no preview")
+        video(brave_own, "Twilight - YouTube", playbackStatus=PLAYING)
+        wait(700)
+        check(wisp.property("mediaTitle") == "Twilight - YouTube", f"it plays: its title ({wisp.property('mediaTitle')})")
+        heard_again("Twilight")
+        check(wisp.property("mediaTitle") == "Twilight", f"and as the integration has it ({wisp.property('mediaTitle')})")
+        video(integration, "Fifth video", volume=0.0)
+        brave_own.set(track="Fifth video - YouTube")
+        wait(700)
+
         # Its tab is closed: the title must not come back with the next video.
         brave_own.set(playbackStatus=STOPPED)
         integration.set(playbackStatus=STOPPED)
         wait(2000)
-        integration.set(track="Silent clip", playbackStatus=PLAYING)
-        brave_own.set(track="Silent clip - YouTube", playbackStatus=PLAYING)
+        video(integration, "Silent clip", playbackStatus=PLAYING)
+        video(brave_own, "Silent clip - YouTube", playbackStatus=PLAYING)
         wait(700)
         check(wisp.property("mediaTitle").startswith("Silent clip"),
               f"a closed tab's title stays gone ({wisp.property('mediaTitle')})")
@@ -984,10 +1116,26 @@ def main():
             brave_own.set(track=title)
             wait(400)
             check(not wisp.property("mediaActive"), f"the page's title is now {title!r}: still the line")
-        integration.set(playbackStatus=PLAYING)
+        # A muted video starts in another tab. That it plays is told a moment
+        # before that it is muted.
+        video(integration, "Muted video", volume=0.0, playbackStatus=PLAYING)
+        wait(500)
+        check(not wisp.property("mediaActive"), "a muted video in another tab: still the line")
+        video(integration, "Messages / X", volume=1.0, playbackStatus=PLAYING)
         wait(500)
         check(wisp.property("mediaActive"), "it plays: the capsule")
         reset()
+        # The tab is closed. Without the integration, the browser's player
+        # stays, with no track.
+        mpris_test.setProperty("players", [brave_own])
+        mpris_test.setProperty("player", brave_own)
+        video(brave_own, "Duvet - YouTube", playbackStatus=PLAYING)
+        wait(900)
+        seen = titles_during(lambda: brave_own.set(track="", artist="", artUrl="", length=0.0, playbackStatus=STOPPED),
+                             after=1300)
+        check(seen == {"Duvet - YouTube"}, f"the tab is closed: its title until the capsule goes ({seen})")
+        wait(1000)
+        check(not wisp.property("mediaActive"), "and then the line")
         browser_player_test.setProperty("player", None)
         mpris_test.setProperty("players", [])
         mpris_test.setProperty("player", browser_player)
@@ -1167,6 +1315,22 @@ def main():
         launcher.set("org.kde.dolphin", 0, False)
         notifications.remove(copy.row)
         wait(700)
+
+        # A download that Plasma's browser extension tells of as a job, and that
+        # ends a moment before the browser hides its own progress: shown once.
+        download = notifications.add_job(app="Brave", desktop_entry="brave-browser", summary="Downloading",
+                                         percentage=60, text="big.iso")
+        launcher.set("brave-browser", 60, True)
+        wait(700)
+        launcher.set("brave-browser", 100, True)
+        notifications.update(download.row, percentage=100, jobState=0, jobError=0)
+        wait(1500)
+        launcher.set("brave-browser", 0, False)
+        seen = []
+        for _ in range(50):
+            seen += [title for title in activities() if title not in seen]
+            wait(100)
+        check(seen == ["Done"] and collapsed() == "line", f"a download that is a job too ends once ({seen}, {collapsed()})")
 
         # A job that tells no percentage: none shown, and a trail with no end.
         unknown = notifications.add_job(summary="Deleting", percentage=0, text="3 files")
@@ -1884,6 +2048,26 @@ def main():
         move(cx, 250)
         wait(900)
 
+        # An event and a job, without music: the pointer opens the list, which
+        # takes a moment to show. A click until then was meant for the event.
+        meeting = {"title": "M\u00fc\u015fteri", "description": "https://us02web.zoom.us/j/123?pwd=x",
+                   "start": now + 4 * minute, "end": now + 34 * minute, "allDay": False, "color": "#e67c73"}
+        copy = notifications.add_job(summary="Copying", percentage=30, text="big.iso to Backup")
+        calendar_test.setProperty("events", [meeting])
+        wait(2500)
+        join = buttons("video")
+        urls.opened.clear()
+        if collapsed() == "event" and join:
+            move(*join[0])
+            wait(60)
+            click(*join[0])
+        wait(300)
+        check(urls.opened == ["https://us02web.zoom.us/j/123?pwd=x"] and wisp.property("expandedMode") == "list",
+              f"Join, as soon as the pointer is there ({urls.opened}, {wisp.property('expandedMode')})")
+        move(cx, 250)
+        notifications.remove(copy.row)
+        wait(900)
+
         # With music, the event is the chip, and hovering lists both.
         play()
         calendar_test.setProperty("events", [
@@ -1999,6 +2183,17 @@ def main():
         shot("39-mail-count")
         check("3 new" in texts() and "New mail" in texts(), f"three mails since the last click ({texts()})")
         wait(5200)
+
+        # One in a language whose texts aren't there, with a number in the
+        # folder's name: no number until the wisp's mail starts from none again.
+        for body in ("Proje 7 klas\u00f6r\u00fcnde 3 yeni e-posta", "2 new emails in Inbox from \"Gmail\""):
+            notifications.notify("New email notify", app="New email notify", notify_rc="akonadi_newmailnotifier_agent",
+                                 app_icon="kmail", body=body)
+            wait(900)
+            check("New mail" in texts() and not any(t.endswith(" new") for t in texts()),
+                  f"how many isn't clear: no number ({texts()})")
+        wait(5200)
+        controller.setProperty("newMail", 0)
 
         # Gmail in a browser tab. The browser gives the site apart from the text.
         notifications.notify("Mehmet Kaya", app="Brave", desktop_entry="brave-browser", origin="mail.google.com",

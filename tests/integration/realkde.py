@@ -31,7 +31,7 @@ import tempfile
 from pathlib import Path
 
 from PySide6.QtCore import QEventLoop, QProcess, QTimer, QUrl
-from PySide6.QtDBus import QDBusConnection, QDBusInterface
+from PySide6.QtDBus import QDBus, QDBusConnection, QDBusInterface
 from PySide6.QtGui import QColor, QGuiApplication, QImage
 from PySide6.QtQml import QQmlApplicationEngine, QQmlPropertyMap
 from PySide6.QtQuick import QQuickWindow
@@ -143,7 +143,9 @@ class Players:
         """Both in one message, as Plasma's browser integration sends them."""
         control = QDBusInterface(f"org.mpris.MediaPlayer2.{suffix}", "/org/mpris/MediaPlayer2",
                                  "org.wisptest.Control", QDBusConnection.sessionBus())
-        reply = control.call("SetAll", title, "Lumen Coast", art, status, float(volume))
+        # PySide's call() takes four arguments at most.
+        reply = control.callWithArgumentList(QDBus.CallMode.Block, "SetAll",
+                                             [title, "Lumen Coast", art, status, float(volume)])
         if reply.errorMessage():
             print(f"player {suffix}: {reply.errorMessage()}")
 
@@ -377,11 +379,11 @@ def main():
     for preview, own_first in (("Preview", False), ("Second preview", False), ("Third preview", True)):
         def named_by_both(preview=preview, own_first=own_first):
             if own_first:
-                players.track("chromium.instance4242", f"{preview} - YouTube", grey)
+                players.track("chromium.instance4242", f"Live|{preview} - YouTube", grey)
                 wait(150)
             players.track_and_volume("plasma-browser-integration", preview, server.url("orange.png"), "Playing", 0.0)
             wait(150)
-            players.track("chromium.instance4242", f"{preview} - YouTube", grey)
+            players.track("chromium.instance4242", f"Live|{preview} - YouTube", grey)
 
         seen = titles_during(named_by_both)
         ok, why = cover_shown(TEAL)
@@ -396,6 +398,20 @@ def main():
     players.track("plasma-browser-integration", "Live", server.url("teal.png"))
     check(wait_for(lambda: value("title") == "Live" and cover_shown(TEAL)[0]),
           f"the music's tab plays aloud again: the integration ({cover_shown(TEAL)[1]})")
+    # One that starts under the music's name, which is the page's, and that the
+    # page names later: only its length tells that it is not the music.
+    wait(500)
+
+    def named_late():
+        players.track_and_volume("plasma-browser-integration", "Fourth preview|Live", server.url("orange.png"), "Playing", 0.0)
+        wait(600)
+        players.track("chromium.instance4242", "Live|Fourth preview - YouTube", grey)
+        wait(150)
+        players.track_and_volume("plasma-browser-integration", "Fourth preview", server.url("orange.png"), "Playing", 0.0)
+
+    seen = titles_during(named_late)
+    ok, why = cover_shown(TEAL)
+    check(ok and seen == {"Live"}, f"a preview named late: the music and its cover stay all along ({seen}, {why})")
     players.stop_all()
     check(wait_for(lambda: not value("mediaActive"), 6000), "players gone: no capsule")
 

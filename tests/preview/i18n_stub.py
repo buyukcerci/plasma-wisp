@@ -46,9 +46,17 @@ class I18n(QObject):
     def i18ncp(self, context, singular, plural, *args):
         return _filled(singular if args[0] == 1 else plural, args)
 
+    @_slots(2)
+    def i18nd(self, domain, text, *args):
+        return _filled(text, args)
+
     @_slots(3)
     def i18ndc(self, domain, context, text, *args):
         return _filled(text, args)
+
+    @_slots(4)
+    def i18ndcp(self, domain, context, singular, plural, *args):
+        return _filled(singular if args[0] == 1 else plural, args)
 
 
 def install(engine):
