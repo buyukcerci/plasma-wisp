@@ -79,5 +79,5 @@ Beyond the checklist above:
 | Version | 0.1.0 in `metadata.json` and `CMakeLists.txt`; no git tags yet |
 | Install paths | All through KDEInstallDirs (`KDE_INSTALL_QMLDIR`, `KDE_INSTALL_ICONDIR`), nothing hard-coded |
 | Third-party assets | None shipped. The mockup in `docs/` loads Noto Sans from Google Fonts (OFL) at view time; it isn't installed |
-| README | Build, install, settings and update steps. No screenshot yet |
+| README | What the wisp shows and how to install it, with the rest on pages in `docs/`. No screenshot yet |
 | Repository visibility | Public |
