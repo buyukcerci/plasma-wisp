@@ -1,4 +1,4 @@
-# Using the wisp
+# Usage
 
 The wisp floats at the top center of the screen. It never takes keyboard
 focus, and only its own shape takes clicks: anywhere else they go to the

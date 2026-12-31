@@ -1,6 +1,6 @@
 # Development
 
-[Installing](install.md) tells how to build the wisp. The rest is here.
+[Installation](install.md) tells how to build the wisp. The rest is here.
 
 ## Running it in a window
 

@@ -1,5 +1,7 @@
 # Plasma Wisp
 
+[Installation](docs/install.md) · [Usage](docs/usage.md) · [Settings](docs/settings.md) · [Browser tabs](docs/browser-tabs.md) · [Calendar and mail](docs/calendar-and-mail.md) · [Development](docs/development.md)
+
 A floating, light-wisp activity indicator for KDE Plasma 6.
 
 Plasma Wisp is a thin line of light at the top center of the screen. When
@@ -49,8 +51,8 @@ screen.
 
 | Page | What it covers |
 | --- | --- |
-| [Using the wisp](docs/usage.md) | What each activity shows, how the wisp behaves over windows, what the line tells |
-| [Installing](docs/install.md) | Required packages, first try, update, uninstall |
+| [Installation](docs/install.md) | Required packages, first try, update, uninstall |
+| [Usage](docs/usage.md) | What each activity shows, how the wisp behaves over windows, what the line tells |
 | [Settings](docs/settings.md) | Every setting and its default |
 | [Browser tabs](docs/browser-tabs.md) | Making a click switch to the tab that plays |
 | [Calendar and mail](docs/calendar-and-mail.md) | Setting up calendar events and mail notices |

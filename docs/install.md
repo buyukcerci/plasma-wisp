@@ -1,4 +1,4 @@
-# Installing
+# Installation
 
 For now Plasma Wisp is built from source. On Arch-based systems you can also
 build it as a package: see [Packaging](../packaging/README.md).
@@ -77,7 +77,7 @@ shows again.
    notify-send "Test" "Hello"
    ```
 
-[Using the wisp](usage.md) describes all it shows, and
+[Usage](usage.md) describes all it shows, and
 [Settings](settings.md) what you can change.
 
 ## Update
