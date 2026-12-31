@@ -1,3 +1,5 @@
+[Plasma Wisp](../README.md) · **Installation** · [Usage](usage.md) · [Settings](settings.md) · [Browser tabs](browser-tabs.md) · [Calendar and mail](calendar-and-mail.md) · [Development](development.md)
+
 # Installation
 
 For now Plasma Wisp is built from source. On Arch-based systems you can also

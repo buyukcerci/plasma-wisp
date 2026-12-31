@@ -1,3 +1,5 @@
+[Plasma Wisp](../README.md) · [Installation](install.md) · **Usage** · [Settings](settings.md) · [Browser tabs](browser-tabs.md) · [Calendar and mail](calendar-and-mail.md) · [Development](development.md)
+
 # Usage
 
 The wisp floats at the top center of the screen. It never takes keyboard

@@ -1,3 +1,5 @@
+[Plasma Wisp](../README.md) · [Installation](install.md) · [Usage](usage.md) · **Settings** · [Browser tabs](browser-tabs.md) · [Calendar and mail](calendar-and-mail.md) · [Development](development.md)
+
 # Settings
 
 There are two ways to open the settings:

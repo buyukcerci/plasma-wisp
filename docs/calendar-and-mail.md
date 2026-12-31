@@ -1,3 +1,5 @@
+[Plasma Wisp](../README.md) · [Installation](install.md) · [Usage](usage.md) · [Settings](settings.md) · [Browser tabs](browser-tabs.md) · **Calendar and mail** · [Development](development.md)
+
 # Calendar and mail
 
 The wisp never signs in to Google or anywhere else and keeps no passwords or

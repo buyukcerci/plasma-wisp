@@ -1,3 +1,5 @@
+[Plasma Wisp](../README.md) · [Installation](install.md) · [Usage](usage.md) · [Settings](settings.md) · **Browser tabs** · [Calendar and mail](calendar-and-mail.md) · [Development](development.md)
+
 # Switching to the playing browser tab
 
 Clicking the music capsule always brings the right browser window forward. To

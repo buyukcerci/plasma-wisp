@@ -1,3 +1,5 @@
+[Plasma Wisp](../README.md) · [Installation](install.md) · [Usage](usage.md) · [Settings](settings.md) · [Browser tabs](browser-tabs.md) · [Calendar and mail](calendar-and-mail.md) · **Development**
+
 # Development
 
 [Installation](install.md) tells how to build the wisp. The rest is here.
